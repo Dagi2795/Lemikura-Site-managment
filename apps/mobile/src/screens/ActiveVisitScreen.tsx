@@ -13,14 +13,16 @@ import { ApiClientError } from '@repo/api-client';
 import {
   Button,
   Card,
+  InfoRow,
   ModalDialog,
+  NoticeBanner,
   StateNotice,
   TextField,
   VisitStatusBadge,
 } from '../components/ui';
 import { apiClient } from '../lib/api';
 import type { RootStackParamList } from '../navigation/types';
-import { colors, radii, spacing } from '../theme/tokens';
+import { cardShadow, colors, radii, spacing } from '../theme/tokens';
 
 export function ActiveVisitScreen({
   route,
@@ -113,47 +115,48 @@ export function ActiveVisitScreen({
   return (
     <View style={styles.root}>
       <ScrollView contentContainerStyle={styles.body}>
-        <View style={styles.headerRow}>
-          <Text style={styles.screenHeading}>Active Site Visit</Text>
-          <VisitStatusBadge status={visit.status} />
-        </View>
+        <View style={[styles.timerBanner, cardShadow]}>
+          <View style={styles.bannerTop}>
+            <View style={styles.livePill}>
+              <View style={styles.liveDot} />
+              <Text style={styles.livePillText}>LIVE SESSION</Text>
+            </View>
+            <VisitStatusBadge status={visit.status} />
+          </View>
 
-        <View style={styles.timerBanner}>
           <Text style={styles.timerLabel}>Elapsed Visit Duration</Text>
-          <Text style={styles.timerClock}>
-            {formatElapsedTimer(visit.startedAt, nowMs)}
-          </Text>
-          <Text style={styles.timerSub}>Started {formatAddisAbabaDateTime(visit.startedAt)}</Text>
+          <Text style={styles.timerClock}>{formatElapsedTimer(visit.startedAt, nowMs)}</Text>
+
+          <View style={styles.startedPill}>
+            <Text style={styles.timerSub}>Started {formatAddisAbabaDateTime(visit.startedAt)}</Text>
+          </View>
         </View>
 
-        <Card style={{ gap: spacing.md }}>
+        <Card style={{ gap: spacing.xs }}>
           <View style={styles.cardHeader}>
             <Text style={styles.caption}>Site / Project Name</Text>
             <Text style={styles.siteTitle}>{visit.siteName}</Text>
           </View>
 
-          <View style={styles.detailRow}>
-            <Text style={styles.detailKey}>Building Permit No.</Text>
-            <Text style={styles.detailMono}>{visit.permitNumber}</Text>
-          </View>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailKey}>Site Address</Text>
-            <Text style={styles.detailVal}>{visit.siteAddress}</Text>
-          </View>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailKey}>Sub-city &amp; Woreda</Text>
-            <Text style={styles.detailVal}>
-              {visit.subCity}, Woreda {visit.woreda}
-            </Text>
-          </View>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailKey}>Start Time (Eth.)</Text>
-            <Text style={styles.detailMono}>{formatAddisAbabaTime(visit.startedAt)}</Text>
-          </View>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailKey}>Purpose</Text>
-            <Text style={styles.detailVal}>{visit.purpose}</Text>
-          </View>
+          <InfoRow label="Building Permit" value={visit.permitNumber} icon="confirmation-number" mono />
+          <InfoRow label="Site Address" value={visit.siteAddress} icon="place" />
+          <InfoRow
+            label="Sub-city & Woreda"
+            value={`${visit.subCity}, Woreda ${visit.woreda}`}
+            icon="location-city"
+          />
+          <InfoRow
+            label="Start Time (Eth.)"
+            value={formatAddisAbabaTime(visit.startedAt)}
+            icon="schedule"
+            mono
+          />
+          <InfoRow
+            label="Purpose"
+            value={visit.purpose}
+            icon="assignment"
+            hideDivider={!visit.notes}
+          />
 
           {visit.notes ? (
             <View style={styles.notesBlock}>
@@ -163,12 +166,15 @@ export function ActiveVisitScreen({
           ) : null}
         </Card>
 
-        {actionError ? <Text style={styles.errText}>{actionError}</Text> : null}
+        {actionError ? (
+          <NoticeBanner variant="error" icon="error-outline" message={actionError} />
+        ) : null}
 
         {visit.status === 'in_progress' ? (
           <View style={{ gap: spacing.sm }}>
             <Button
               label="Finish Visit"
+              variant="accent"
               icon="task-alt"
               onPress={() => setFinishVisible(true)}
             />
@@ -193,6 +199,7 @@ export function ActiveVisitScreen({
             <Button
               label="Confirm Finish"
               variant="accent"
+              icon="check"
               loading={submitting}
               onPress={handleConfirmFinish}
             />
@@ -200,19 +207,18 @@ export function ActiveVisitScreen({
         }
       >
         <View style={styles.summaryBox}>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailKey}>Start Time (Eth.)</Text>
-            <Text style={styles.detailMono}>{formatAddisAbabaTime(visit.startedAt)}</Text>
-          </View>
-          <View style={styles.detailRow}>
-            <Text style={styles.detailKey}>Elapsed Duration</Text>
-            <Text style={[styles.detailMono, { color: colors.accent }]}>
-              {formatDuration(visit.startedAt, null, nowMs)}
-            </Text>
-          </View>
+          <InfoRow label="Start Time (Eth.)" value={formatAddisAbabaTime(visit.startedAt)} mono />
+          <InfoRow
+            label="Elapsed Duration"
+            value={formatDuration(visit.startedAt, null, nowMs)}
+            valueColor={colors.accent}
+            mono
+            hideDivider
+          />
         </View>
         <TextField
           label="Completion notes (optional)"
+          icon="notes"
           multiline
           placeholder="Summary of findings or follow-up..."
           value={completionNotes}
@@ -232,6 +238,7 @@ export function ActiveVisitScreen({
             <Button
               label="Confirm Cancel"
               variant="destructive"
+              icon="close"
               loading={submitting}
               onPress={handleConfirmCancel}
             />
@@ -254,45 +261,63 @@ export function ActiveVisitScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  body: { padding: spacing.md, gap: spacing.md },
-  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  screenHeading: { fontSize: 18, fontWeight: '700', color: colors.onSurface },
+  body: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
   timerBanner: {
-    backgroundColor: colors.accent,
-    borderRadius: radii.md,
+    backgroundColor: colors.primary,
+    borderRadius: radii.lg,
     padding: spacing.lg,
     alignItems: 'center',
-    gap: 4,
+    gap: 8,
   },
-  timerLabel: { fontSize: 12, fontWeight: '600', color: colors.onAccent, opacity: 0.9 },
+  bannerTop: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  livePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radii.full,
+  },
+  liveDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#34D399' },
+  livePillText: { fontSize: 11, fontWeight: '700', color: '#FFFFFF', letterSpacing: 0.6 },
+  timerLabel: { fontSize: 12, fontWeight: '600', color: '#C7D2FE' },
   timerClock: {
-    fontSize: 30,
+    fontSize: 34,
     fontWeight: '700',
-    color: colors.onAccent,
+    color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
+    letterSpacing: 1,
   },
-  timerSub: { fontSize: 12, color: colors.onAccent, opacity: 0.9 },
+  startedPill: {
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    borderRadius: radii.full,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+  },
+  timerSub: { fontSize: 12, fontWeight: '600', color: '#E0E7FF' },
   cardHeader: {
     paddingBottom: spacing.sm,
     borderBottomWidth: 1,
     borderBottomColor: colors.outlineVariant,
     gap: 2,
+    marginBottom: 4,
   },
-  caption: { fontSize: 11, fontWeight: '600', color: colors.onSurfaceVariant },
+  caption: { fontSize: 11, fontWeight: '700', color: colors.onSurfaceVariant, textTransform: 'uppercase' },
   siteTitle: { fontSize: 18, fontWeight: '700', color: colors.onSurface },
-  detailRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: spacing.sm,
-  },
-  detailKey: { fontSize: 12, color: colors.onSurfaceVariant },
-  detailVal: { fontSize: 13, color: colors.onSurface, flex: 1, textAlign: 'right' },
-  detailMono: { fontSize: 13, fontWeight: '600', color: colors.onSurface },
   notesBlock: {
-    paddingTop: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.outlineVariant,
+    marginTop: spacing.xs,
+    backgroundColor: colors.surfaceLow,
+    borderRadius: radii.default,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    padding: spacing.sm,
     gap: 4,
   },
   notesText: { fontSize: 13, color: colors.onSurface, lineHeight: 19 },
@@ -301,8 +326,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.default,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
-    padding: spacing.sm,
-    gap: 6,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
   },
-  errText: { fontSize: 13, color: colors.error },
 });

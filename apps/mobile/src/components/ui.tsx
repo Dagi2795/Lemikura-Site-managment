@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -14,13 +14,35 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
-import { colors, radii, spacing } from '../theme/tokens';
+import { cardShadow, colors, radii, spacing } from '../theme/tokens';
+
+export type Tone = 'primary' | 'secondary' | 'accent' | 'success' | 'warning' | 'error' | 'neutral';
+
+const TONE_PALETTE: Record<Tone, { bg: string; fg: string; border: string }> = {
+  primary: { bg: colors.primaryContainer, fg: colors.primary, border: '#C7D2FE' },
+  secondary: { bg: colors.secondaryContainer, fg: colors.secondary, border: '#C7D2FE' },
+  accent: { bg: colors.accentContainer, fg: colors.accent, border: '#A7F3D0' },
+  success: { bg: colors.successContainer, fg: colors.onSuccessContainer, border: '#A7F3D0' },
+  warning: { bg: colors.warningContainer, fg: colors.onWarningContainer, border: '#FDE68A' },
+  error: { bg: colors.errorContainer, fg: colors.onErrorContainer, border: '#FECDD3' },
+  neutral: { bg: colors.surfaceContainer, fg: colors.onSurfaceVariant, border: colors.outlineVariant },
+};
 
 export function SafeTopHeader({
   children,
+  title,
+  subtitle,
+  icon,
+  tone = 'primary',
+  rightElement,
   style,
 }: {
-  children: React.ReactNode;
+  children?: React.ReactNode;
+  title?: string;
+  subtitle?: string;
+  icon?: keyof typeof MaterialIcons.glyphMap;
+  tone?: Tone;
+  rightElement?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
   const insets = useSafeAreaInsets();
@@ -28,54 +50,239 @@ export function SafeTopHeader({
     <View
       style={[
         styles.safeHeader,
-        { paddingTop: Math.max(insets.top, 12) + 8 },
+        { paddingTop: Math.max(insets.top, 10) + 10 },
         style,
       ]}
     >
-      {children}
+      {children ?? (
+        <>
+          <View style={styles.headerTitleGroup}>
+            {icon ? <IconBox icon={icon} tone={tone} size="md" /> : null}
+            <View style={{ flex: 1 }}>
+              {title ? (
+                <Text style={styles.headerTitleText} numberOfLines={1}>
+                  {title}
+                </Text>
+              ) : null}
+              {subtitle ? (
+                <Text style={styles.headerSubtitleText} numberOfLines={1}>
+                  {subtitle}
+                </Text>
+              ) : null}
+            </View>
+          </View>
+          {rightElement}
+        </>
+      )}
     </View>
   );
 }
 
 export function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'ET';
+  if (parts.length === 0) return 'LK';
   if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
   return `${parts[0]![0]}${parts[parts.length - 1]![0]}`.toUpperCase();
+}
+
+export function Avatar({
+  name,
+  size = 'md',
+  variant = 'soft',
+}: {
+  name: string;
+  size?: 'sm' | 'md' | 'lg';
+  variant?: 'primary' | 'soft' | 'accent';
+}) {
+  const dim = size === 'sm' ? 30 : size === 'lg' ? 62 : 42;
+  const fontSize = size === 'sm' ? 11 : size === 'lg' ? 21 : 15;
+  const bg =
+    variant === 'primary'
+      ? colors.primary
+      : variant === 'accent'
+        ? colors.accentContainer
+        : colors.primaryContainer;
+  const fg =
+    variant === 'primary'
+      ? colors.onPrimary
+      : variant === 'accent'
+        ? colors.accent
+        : colors.primary;
+
+  return (
+    <View
+      style={{
+        width: dim,
+        height: dim,
+        borderRadius: dim / 2,
+        backgroundColor: bg,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Text style={{ color: fg, fontSize, fontWeight: '700' }}>{getInitials(name)}</Text>
+    </View>
+  );
+}
+
+export function IconBox({
+  icon,
+  tone = 'primary',
+  size = 'md',
+}: {
+  icon: keyof typeof MaterialIcons.glyphMap;
+  tone?: Tone;
+  size?: 'sm' | 'md' | 'lg';
+}) {
+  const palette = TONE_PALETTE[tone];
+  const dim = size === 'sm' ? 34 : size === 'lg' ? 48 : 42;
+  const iconSize = size === 'sm' ? 18 : size === 'lg' ? 24 : 21;
+  const radius = size === 'sm' ? radii.sm : radii.default;
+
+  return (
+    <View
+      style={{
+        width: dim,
+        height: dim,
+        borderRadius: radius,
+        backgroundColor: palette.bg,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <MaterialIcons name={icon} size={iconSize} color={palette.fg} />
+    </View>
+  );
+}
+
+export function SectionHeader({
+  title,
+  count,
+  actionLabel,
+  onAction,
+}: {
+  title: string;
+  count?: number;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <View style={styles.sectionHeaderRow}>
+      <View style={styles.sectionHeaderLeft}>
+        <Text style={styles.sectionHeaderTitle}>{title}</Text>
+        {typeof count === 'number' ? (
+          <View style={styles.countPill}>
+            <Text style={styles.countPillText}>{count}</Text>
+          </View>
+        ) : null}
+      </View>
+      {actionLabel && onAction ? (
+        <Pressable onPress={onAction} hitSlop={8}>
+          <Text style={styles.sectionActionText}>{actionLabel}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+export function InfoRow({
+  label,
+  value,
+  icon,
+  mono,
+  valueColor = colors.onSurface,
+  hideDivider,
+}: {
+  label: string;
+  value: string;
+  icon?: keyof typeof MaterialIcons.glyphMap;
+  mono?: boolean;
+  valueColor?: string;
+  hideDivider?: boolean;
+}) {
+  return (
+    <View style={[styles.infoRow, hideDivider ? styles.infoRowNoBorder : null]}>
+      <View style={styles.infoLabelGroup}>
+        {icon ? <MaterialIcons name={icon} size={15} color={colors.onSurfaceVariant} /> : null}
+        <Text style={styles.infoLabel}>{label}</Text>
+      </View>
+      <Text
+        style={[
+          styles.infoValue,
+          mono ? styles.infoValueMono : null,
+          { color: valueColor },
+        ]}
+      >
+        {value}
+      </Text>
+    </View>
+  );
+}
+
+export function PagerBar({
+  page,
+  totalPages,
+  onPrev,
+  onNext,
+}: {
+  page: number;
+  totalPages: number;
+  onPrev: () => void;
+  onNext: () => void;
+}) {
+  const safeTotal = Math.max(totalPages, 1);
+  return (
+    <View style={[styles.pagerBar, cardShadow]}>
+      <Button
+        label="Previous"
+        variant="secondary"
+        icon="chevron-left"
+        compact
+        disabled={page <= 1}
+        onPress={onPrev}
+      />
+      <View style={styles.pagerPill}>
+        <Text style={styles.pagerText}>
+          Page {page} / {safeTotal}
+        </Text>
+      </View>
+      <Button
+        label="Next"
+        variant="secondary"
+        icon="chevron-right"
+        compact
+        disabled={page >= safeTotal}
+        onPress={onNext}
+      />
+    </View>
+  );
 }
 
 export function Card({
   children,
   accentBorder,
+  tone = 'default',
   style,
 }: {
   children: React.ReactNode;
   accentBorder?: boolean;
+  tone?: 'default' | 'accent' | 'primary';
   style?: StyleProp<ViewStyle>;
 }) {
+  const borderStyle = accentBorder || tone === 'accent'
+    ? styles.cardAccent
+    : tone === 'primary'
+      ? styles.cardPrimary
+      : styles.cardDefault;
+
   return (
-    <View
-      style={[
-        styles.card,
-        accentBorder ? styles.cardAccent : styles.cardDefault,
-        style,
-      ]}
-    >
+    <View style={[styles.card, cardShadow, borderStyle, style]}>
       {children}
     </View>
   );
 }
 
 export type BadgeVariant = 'primary' | 'accent' | 'success' | 'warning' | 'error' | 'neutral';
-
-const BADGE_STYLES: Record<BadgeVariant, { bg: string; text: string }> = {
-  primary: { bg: colors.primaryContainer, text: colors.onPrimaryContainer },
-  accent: { bg: colors.accentContainer, text: colors.onAccentContainer },
-  success: { bg: colors.successContainer, text: colors.onSuccessContainer },
-  warning: { bg: colors.warningContainer, text: colors.onWarningContainer },
-  error: { bg: colors.errorContainer, text: colors.onErrorContainer },
-  neutral: { bg: colors.surfaceContainer, text: colors.onSurfaceVariant },
-};
 
 export function Badge({
   label,
@@ -86,11 +293,11 @@ export function Badge({
   variant?: BadgeVariant;
   dot?: boolean;
 }) {
-  const palette = BADGE_STYLES[variant];
+  const palette = TONE_PALETTE[variant];
   return (
     <View style={[styles.badge, { backgroundColor: palette.bg }]}>
-      {dot ? <View style={[styles.badgeDot, { backgroundColor: palette.text }]} /> : null}
-      <Text style={[styles.badgeText, { color: palette.text }]}>{label}</Text>
+      {dot ? <View style={[styles.badgeDot, { backgroundColor: palette.fg }]} /> : null}
+      <Text style={[styles.badgeText, { color: palette.fg }]}>{label}</Text>
     </View>
   );
 }
@@ -106,6 +313,7 @@ export function Button({
   onPress,
   variant = 'primary',
   icon,
+  compact,
   disabled,
   loading,
   style,
@@ -114,6 +322,7 @@ export function Button({
   onPress: () => void;
   variant?: 'primary' | 'accent' | 'secondary' | 'destructive' | 'warning';
   icon?: keyof typeof MaterialIcons.glyphMap;
+  compact?: boolean;
   disabled?: boolean;
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -129,25 +338,29 @@ export function Button({
           ? colors.surfaceLowest
           : variant === 'warning'
             ? colors.warningContainer
-            : colors.surfaceLowest;
+            : colors.errorContainer;
 
   const borderColor = isDisabled
     ? colors.outlineVariant
     : variant === 'destructive'
-      ? colors.error
-      : variant === 'secondary'
-        ? colors.outlineVariant
-        : bg;
+      ? '#FECDD3'
+      : variant === 'warning'
+        ? '#FDE68A'
+        : variant === 'secondary'
+          ? colors.outlineVariant
+          : bg;
 
   const textColor = isDisabled
     ? colors.onSurfaceVariant
     : variant === 'primary' || variant === 'accent'
       ? colors.onPrimary
       : variant === 'destructive'
-        ? colors.error
+        ? colors.onErrorContainer
         : variant === 'warning'
           ? colors.onWarningContainer
           : colors.primary;
+
+  const elevated = !isDisabled && (variant === 'primary' || variant === 'accent');
 
   return (
     <Pressable
@@ -158,19 +371,72 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: bg, borderColor, opacity: pressed && !isDisabled ? 0.88 : 1 },
+        compact ? styles.buttonCompact : null,
+        elevated ? cardShadow : null,
+        { backgroundColor: bg, borderColor, opacity: pressed && !isDisabled ? 0.85 : 1 },
         style,
       ]}
     >
       {loading ? (
         <ActivityIndicator size="small" color={textColor} />
       ) : icon ? (
-        <MaterialIcons name={icon} size={18} color={textColor} />
+        <MaterialIcons name={icon} size={compact ? 16 : 18} color={textColor} />
       ) : null}
-      <Text style={[styles.buttonText, { color: textColor }]} numberOfLines={1}>
+      <Text
+        style={[styles.buttonText, compact ? styles.buttonCompactText : null, { color: textColor }]}
+        numberOfLines={1}
+      >
         {label}
       </Text>
     </Pressable>
+  );
+}
+
+export function SearchBar({
+  value,
+  onChangeText,
+  placeholder = 'Search...',
+}: {
+  value: string;
+  onChangeText: (text: string) => void;
+  placeholder?: string;
+}) {
+  const [focused, setFocused] = useState(false);
+
+  return (
+    <View
+      style={[
+        styles.searchBar,
+        cardShadow,
+        focused ? { borderColor: colors.secondary } : null,
+      ]}
+    >
+      <MaterialIcons
+        name="search"
+        size={20}
+        color={focused ? colors.secondary : colors.onSurfaceVariant}
+      />
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.outline}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        returnKeyType="search"
+        style={styles.searchInput}
+      />
+      {value.length > 0 ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Clear search"
+          onPress={() => onChangeText('')}
+          style={styles.clearBtn}
+        >
+          <MaterialIcons name="close" size={16} color={colors.onSurfaceVariant} />
+        </Pressable>
+      ) : null}
+    </View>
   );
 }
 
@@ -182,6 +448,8 @@ export function TextField({
   rightElement,
   multiline,
   style,
+  onFocus,
+  onBlur,
   ...rest
 }: TextInputProps & {
   label?: string;
@@ -190,6 +458,8 @@ export function TextField({
   icon?: keyof typeof MaterialIcons.glyphMap;
   rightElement?: React.ReactNode;
 }) {
+  const [focused, setFocused] = useState(false);
+
   return (
     <View style={styles.fieldWrap}>
       {label ? (
@@ -202,6 +472,7 @@ export function TextField({
         style={[
           styles.inputRow,
           multiline ? styles.inputRowMultiline : null,
+          focused ? { borderColor: colors.secondary, backgroundColor: colors.surfaceLowest } : null,
           error ? { borderColor: colors.error } : null,
         ]}
       >
@@ -209,18 +480,22 @@ export function TextField({
           <MaterialIcons
             name={icon}
             size={20}
-            color={colors.outline}
+            color={focused ? colors.secondary : colors.outline}
             style={styles.inputLeftIcon}
           />
         ) : null}
         <TextInput
           placeholderTextColor={colors.outline}
           multiline={multiline}
-          style={[
-            styles.input,
-            multiline ? styles.inputMultiline : null,
-            style,
-          ]}
+          onFocus={(e) => {
+            setFocused(true);
+            onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            onBlur?.(e);
+          }}
+          style={[styles.input, multiline ? styles.inputMultiline : null, style]}
           {...rest}
         />
         {rightElement}
@@ -238,10 +513,12 @@ export function TextField({
 export function Chip({
   label,
   selected,
+  icon,
   onPress,
 }: {
   label: string;
   selected: boolean;
+  icon?: keyof typeof MaterialIcons.glyphMap;
   onPress: () => void;
 }) {
   return (
@@ -256,6 +533,13 @@ export function Chip({
           : { backgroundColor: colors.surfaceLowest, borderColor: colors.outlineVariant },
       ]}
     >
+      {icon ? (
+        <MaterialIcons
+          name={icon}
+          size={14}
+          color={selected ? colors.onPrimary : colors.onSurfaceVariant}
+        />
+      ) : null}
       <Text
         style={[
           styles.chipText,
@@ -281,15 +565,15 @@ export function NoticeBanner({
 }) {
   const palette =
     variant === 'warning'
-      ? { bg: colors.warningContainer, text: colors.onWarningContainer }
+      ? { bg: colors.warningContainer, text: colors.onWarningContainer, border: '#FDE68A' }
       : variant === 'error'
-        ? { bg: colors.errorContainer, text: colors.onErrorContainer }
+        ? { bg: colors.errorContainer, text: colors.onErrorContainer, border: '#FECDD3' }
         : variant === 'success'
-          ? { bg: colors.successContainer, text: colors.onSuccessContainer }
-          : { bg: colors.primaryContainer, text: colors.onPrimaryContainer };
+          ? { bg: colors.successContainer, text: colors.onSuccessContainer, border: '#A7F3D0' }
+          : { bg: colors.primaryContainer, text: colors.onPrimaryContainer, border: '#C7D2FE' };
 
   return (
-    <View style={[styles.banner, { backgroundColor: palette.bg }]}>
+    <View style={[styles.banner, { backgroundColor: palette.bg, borderColor: palette.border }]}>
       <MaterialIcons name={icon} size={20} color={palette.text} />
       <View style={styles.bannerTextWrap}>
         {title ? <Text style={[styles.bannerTitle, { color: palette.text }]}>{title}</Text> : null}
@@ -313,14 +597,21 @@ export function StateNotice({
       {kind === 'loading' ? (
         <ActivityIndicator size="large" color={colors.primary} />
       ) : (
-        <MaterialIcons
-          name={kind === 'error' ? 'error-outline' : 'inbox'}
-          size={36}
-          color={kind === 'error' ? colors.error : colors.outline}
-        />
+        <View
+          style={[
+            styles.stateIconWrap,
+            kind === 'error' ? { backgroundColor: colors.errorContainer } : null,
+          ]}
+        >
+          <MaterialIcons
+            name={kind === 'error' ? 'error-outline' : 'inbox'}
+            size={28}
+            color={kind === 'error' ? colors.error : colors.secondary}
+          />
+        </View>
       )}
       <Text style={styles.stateMsg}>{message}</Text>
-      {onRetry ? <Button label="Retry" variant="secondary" onPress={onRetry} /> : null}
+      {onRetry ? <Button label="Retry" variant="secondary" compact onPress={onRetry} /> : null}
     </Card>
   );
 }
@@ -345,7 +636,7 @@ export function ModalDialog({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <View style={styles.modalBackdrop}>
-        <View style={styles.modalCard}>
+        <View style={[styles.modalCard, cardShadow]}>
           <View style={styles.modalHeader}>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[styles.modalTitle, { color: titleColor }]}>{title}</Text>
@@ -376,11 +667,112 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.outlineVariant,
     paddingHorizontal: spacing.md,
-    paddingBottom: 12,
+    paddingBottom: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
+  },
+  headerTitleGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    flex: 1,
+  },
+  headerTitleText: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.onSurface,
+  },
+  headerSubtitleText: {
+    fontSize: 12,
+    color: colors.onSurfaceVariant,
+  },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  sectionHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  sectionHeaderTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.onSurface,
+  },
+  countPill: {
+    backgroundColor: colors.primaryContainer,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: radii.full,
+  },
+  countPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  sectionActionText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.secondary,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.surfaceContainer,
+  },
+  infoRowNoBorder: {
+    borderBottomWidth: 0,
+    paddingBottom: 2,
+  },
+  infoLabelGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  infoLabel: {
+    fontSize: 12,
+    color: colors.onSurfaceVariant,
+  },
+  infoValue: {
+    fontSize: 13,
+    fontWeight: '600',
+    flex: 1,
+    textAlign: 'right',
+  },
+  infoValueMono: {
+    fontVariant: ['tabular-nums'],
+  },
+  pagerBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surfaceLowest,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    padding: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  pagerPill: {
+    backgroundColor: colors.primaryContainer,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radii.full,
+  },
+  pagerText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.primary,
+    fontVariant: ['tabular-nums'],
   },
   card: {
     backgroundColor: colors.surfaceLowest,
@@ -392,8 +784,12 @@ const styles = StyleSheet.create({
     borderColor: colors.outlineVariant,
   },
   cardAccent: {
-    borderWidth: 2,
+    borderWidth: 1.5,
     borderColor: colors.accent,
+  },
+  cardPrimary: {
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
   },
   badge: {
     flexDirection: 'row',
@@ -405,43 +801,76 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   badgeDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
+    width: 6,
+    height: 6,
+    borderRadius: 3,
   },
   badgeText: {
     fontSize: 11,
     fontWeight: '700',
   },
   button: {
-    minHeight: 44,
+    minHeight: 46,
     paddingHorizontal: spacing.md,
-    paddingVertical: 10,
+    paddingVertical: 11,
     borderRadius: radii.default,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    gap: 7,
+  },
+  buttonCompact: {
+    minHeight: 38,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
   },
   buttonText: {
     fontSize: 14,
     fontWeight: '600',
   },
+  buttonCompactText: {
+    fontSize: 13,
+  },
+  searchBar: {
+    minHeight: 46,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    backgroundColor: colors.surfaceLowest,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    gap: 10,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 14,
+    color: colors.onSurface,
+    paddingVertical: 10,
+  },
+  clearBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceContainer,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   fieldWrap: {
-    gap: 4,
+    gap: 6,
   },
   fieldLabel: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
     color: colors.onSurface,
   },
   inputRow: {
-    minHeight: 44,
+    minHeight: 46,
     borderRadius: radii.default,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
-    backgroundColor: colors.surfaceLowest,
+    backgroundColor: colors.surfaceLow,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
@@ -457,10 +886,10 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     color: colors.onSurface,
-    paddingVertical: 8,
+    paddingVertical: 9,
   },
   inputMultiline: {
-    minHeight: 72,
+    minHeight: 78,
     textAlignVertical: 'top',
   },
   errorRow: {
@@ -474,6 +903,9 @@ const styles = StyleSheet.create({
     color: colors.error,
   },
   chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: radii.full,
@@ -489,15 +921,14 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: colors.outlineVariant,
-    padding: spacing.md,
+    padding: 14,
   },
   bannerTextWrap: {
     flex: 1,
     gap: 2,
   },
   bannerTitle: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
   },
   bannerMsg: {
@@ -508,7 +939,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    paddingVertical: spacing.xl,
+    paddingVertical: spacing.lg,
+  },
+  stateIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.primaryContainer,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   stateMsg: {
     fontSize: 14,
@@ -517,13 +956,13 @@ const styles = StyleSheet.create({
   },
   modalBackdrop: {
     flex: 1,
-    backgroundColor: 'rgba(15, 41, 74, 0.45)',
+    backgroundColor: 'rgba(15, 23, 42, 0.52)',
     justifyContent: 'center',
     padding: spacing.md,
   },
   modalCard: {
     backgroundColor: colors.surfaceLowest,
-    borderRadius: radii.md,
+    borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
     maxHeight: '85%',
@@ -548,6 +987,8 @@ const styles = StyleSheet.create({
   },
   modalCloseBtn: {
     padding: 4,
+    borderRadius: radii.full,
+    backgroundColor: colors.surfaceContainer,
   },
   modalBody: {
     padding: spacing.md,

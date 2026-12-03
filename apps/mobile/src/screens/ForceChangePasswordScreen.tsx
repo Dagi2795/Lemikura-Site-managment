@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
+import { APP_NAME } from '@repo/shared-types';
 import { changePasswordSchema } from '@repo/validation';
 import { ApiClientError } from '@repo/api-client';
-import { Button, Card, NoticeBanner, TextField } from '../components/ui';
+import { Button, Card, IconBox, NoticeBanner, TextField } from '../components/ui';
 import { apiClient } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
 import { colors, spacing } from '../theme/tokens';
@@ -15,6 +17,7 @@ export function ForceChangePasswordScreen() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPasswords, setShowPasswords] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -67,52 +70,75 @@ export function ForceChangePasswordScreen() {
     }
   }
 
+  const eyeToggle = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={showPasswords ? 'Hide passwords' : 'Show passwords'}
+      onPress={() => setShowPasswords((prev) => !prev)}
+      style={{ padding: 6 }}
+    >
+      <MaterialIcons
+        name={showPasswords ? 'visibility-off' : 'visibility'}
+        size={20}
+        color={colors.onSurfaceVariant}
+      />
+    </Pressable>
+  );
+
   return (
-    <ScrollView style={styles.root} contentContainerStyle={styles.content}>
+    <ScrollView style={styles.root} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={styles.container}>
-        <Text style={styles.title}>Password Change Required</Text>
-        <Text style={styles.subtitle}>
-          Welcome, {user?.fullName ?? 'Team Member'}. Set a new personal password before accessing{' '}
-          Lemikura Site Tracker.
-        </Text>
+        <View style={styles.heroHeader}>
+          <IconBox icon="security" tone="warning" size="lg" />
+          <Text style={styles.title}>Password Update Required</Text>
+          <Text style={styles.subtitle}>
+            Welcome, {user?.fullName ?? 'Team Member'}. Set a personal password to unlock {APP_NAME}.
+          </Text>
+        </View>
 
         <NoticeBanner
           variant="warning"
-          icon="security"
+          icon="info-outline"
           title="First-Login / Reset Policy"
-          message="Passwords require at least 8 characters with uppercase, lowercase, and a number. You will sign in again after updating."
+          message="Requires at least 8 characters with uppercase, lowercase, and a number. You will sign in again after updating."
         />
 
-        <Card style={{ gap: spacing.md }}>
+        <Card tone="primary" style={{ gap: spacing.md }}>
           <TextField
             label="Temporary / Current Password"
+            icon="vpn-key"
             required
-            secureTextEntry
+            secureTextEntry={!showPasswords}
             value={currentPassword}
             onChangeText={setCurrentPassword}
             error={fieldErrors.currentPassword}
+            rightElement={eyeToggle}
           />
           <TextField
             label="New Password"
+            icon="lock-outline"
             required
-            secureTextEntry
+            secureTextEntry={!showPasswords}
             value={newPassword}
             onChangeText={setNewPassword}
             error={fieldErrors.newPassword}
           />
           <TextField
             label="Confirm New Password"
+            icon="verified-user"
             required
-            secureTextEntry
+            secureTextEntry={!showPasswords}
             value={confirmPassword}
             onChangeText={setConfirmPassword}
             error={fieldErrors.confirmPassword}
           />
 
-          {serverError ? <Text style={styles.serverErr}>{serverError}</Text> : null}
+          {serverError ? (
+            <NoticeBanner variant="error" icon="error-outline" message={serverError} />
+          ) : null}
 
-          <Button label="Update Password & Continue" onPress={handleSubmit} loading={loading} />
-          <Button label="Sign Out" variant="secondary" onPress={handleLogout} />
+          <Button label="Update Password & Continue" icon="check-circle" onPress={handleSubmit} loading={loading} />
+          <Button label="Sign Out" variant="secondary" icon="logout" onPress={handleLogout} />
         </Card>
       </View>
     </ScrollView>
@@ -128,6 +154,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'center',
     padding: spacing.md,
+    paddingVertical: spacing.xl,
   },
   container: {
     width: '100%',
@@ -135,18 +162,22 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     gap: spacing.md,
   },
+  heroHeader: {
+    alignItems: 'center',
+    gap: spacing.xs,
+    marginBottom: 4,
+  },
   title: {
     fontSize: 22,
     fontWeight: '700',
     color: colors.onSurface,
+    textAlign: 'center',
+    marginTop: 4,
   },
   subtitle: {
-    fontSize: 14,
-    color: colors.onSurfaceVariant,
-    lineHeight: 20,
-  },
-  serverErr: {
     fontSize: 13,
-    color: colors.error,
+    color: colors.onSurfaceVariant,
+    lineHeight: 19,
+    textAlign: 'center',
   },
 });

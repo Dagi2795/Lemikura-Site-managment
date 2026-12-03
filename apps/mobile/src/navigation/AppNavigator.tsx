@@ -2,6 +2,7 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { PERMISSION_KEYS } from '@repo/shared-types';
 import { hasAnyPermission, hasPermission, useAuthStore } from '../store/authStore';
@@ -29,19 +30,35 @@ import { colors } from '../theme/tokens';
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator();
 
+function useTabBarScreenOptions() {
+  const insets = useSafeAreaInsets();
+  const bottomPad = Math.max(insets.bottom, 8);
+
+  return {
+    headerShown: false,
+    tabBarActiveTintColor: colors.primary,
+    tabBarInactiveTintColor: colors.onSurfaceVariant,
+    tabBarLabelStyle: {
+      fontSize: 11,
+      fontWeight: '600' as const,
+      marginTop: 2,
+    },
+    tabBarStyle: {
+      backgroundColor: colors.surfaceLowest,
+      borderTopColor: colors.outlineVariant,
+      borderTopWidth: 1,
+      height: 60 + bottomPad,
+      paddingTop: 7,
+      paddingBottom: bottomPad,
+    },
+  };
+}
+
 function EmployeeTabs() {
+  const screenOptions = useTabBarScreenOptions();
+
   return (
-    <Tab.Navigator
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.onSurfaceVariant,
-        tabBarStyle: {
-          backgroundColor: colors.surfaceLowest,
-          borderTopColor: colors.outlineVariant,
-        },
-      }}
-    >
+    <Tab.Navigator screenOptions={screenOptions}>
       <Tab.Screen
         name="HomeTab"
         component={EmployeeDashboardScreen}
@@ -55,7 +72,9 @@ function EmployeeTabs() {
         component={MyVisitsScreen}
         options={{
           title: 'My Visits',
-          tabBarIcon: ({ color, size }) => <MaterialIcons name="history" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => (
+            <MaterialIcons name="history" size={size} color={color} />
+          ),
         }}
       />
       <Tab.Screen
@@ -63,7 +82,9 @@ function EmployeeTabs() {
         component={ProfileScreen}
         options={{
           title: 'Profile',
-          tabBarIcon: ({ color, size }) => <MaterialIcons name="person" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => (
+            <MaterialIcons name="person" size={size} color={color} />
+          ),
         }}
       />
     </Tab.Navigator>
@@ -72,6 +93,7 @@ function EmployeeTabs() {
 
 function AdminTabs() {
   const user = useAuthStore((s) => s.user);
+  const screenOptions = useTabBarScreenOptions();
   const canMonitor = hasPermission(user, PERMISSION_KEYS.VISITS_MONITOR);
   const canManage = hasAnyPermission(user, [
     PERMISSION_KEYS.USERS_READ,
@@ -85,17 +107,7 @@ function AdminTabs() {
   ]);
 
   return (
-    <Tab.Navigator
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.onSurfaceVariant,
-        tabBarStyle: {
-          backgroundColor: colors.surfaceLowest,
-          borderTopColor: colors.outlineVariant,
-        },
-      }}
-    >
+    <Tab.Navigator screenOptions={screenOptions}>
       <Tab.Screen
         name="DashboardTab"
         component={AdminDashboardScreen}
@@ -147,7 +159,9 @@ function AdminTabs() {
         component={ProfileScreen}
         options={{
           title: 'Profile',
-          tabBarIcon: ({ color, size }) => <MaterialIcons name="person" size={size} color={color} />,
+          tabBarIcon: ({ color, size }) => (
+            <MaterialIcons name="person" size={size} color={color} />
+          ),
         }}
       />
     </Tab.Navigator>
@@ -169,8 +183,10 @@ export function AppNavigator() {
       <Stack.Navigator
         screenOptions={{
           headerStyle: { backgroundColor: colors.surfaceLowest },
-          headerTintColor: colors.onSurface,
+          headerTintColor: colors.primary,
+          headerTitleStyle: { fontWeight: '700', fontSize: 17, color: colors.onSurface },
           headerShadowVisible: false,
+          contentStyle: { backgroundColor: colors.background },
         }}
       >
         {!user ? (

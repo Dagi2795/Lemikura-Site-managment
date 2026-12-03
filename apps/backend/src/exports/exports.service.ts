@@ -153,7 +153,7 @@ export class ExportsService {
       const pageBottom = doc.page.height - margin - 24;
 
       // Title banner
-      doc.rect(margin, margin, pageWidth, 46).fill('#0F294A');
+      doc.rect(margin, margin, pageWidth, 46).fill('#312E81');
       doc
         .fillColor('#FFFFFF')
         .font('Helvetica-Bold')
@@ -174,9 +174,9 @@ export class ExportsService {
       const cancelledCount = rows.filter((r) => r.status === 'cancelled').length;
 
       let y = margin + 54;
-      doc.rect(margin, y, pageWidth, 24).fillAndStroke('#F1F4F9', '#D0D5DD');
+      doc.rect(margin, y, pageWidth, 24).fillAndStroke('#EEF2FF', '#C7D2FE');
       doc
-        .fillColor('#181C22')
+        .fillColor('#0F172A')
         .font('Helvetica-Bold')
         .fontSize(9)
         .text(
@@ -189,7 +189,7 @@ export class ExportsService {
       const drawTableHeader = (startY: number): number => {
         const headerHeight = 26;
         let x = margin;
-        doc.rect(margin, startY, pageWidth, headerHeight).fill('#0F294A');
+        doc.rect(margin, startY, pageWidth, headerHeight).fill('#312E81');
         doc.fillColor('#FFFFFF').font('Helvetica-Bold').fontSize(8);
 
         for (const col of PDF_COLUMNS) {
@@ -261,11 +261,11 @@ export class ExportsService {
             const textColor =
               colIdx === 6
                 ? r.status === 'completed'
-                  ? '#15803D'
+                  ? '#059669'
                   : r.status === 'cancelled'
-                    ? '#BA1A1A'
-                    : '#0D7A72'
-                : '#181C22';
+                    ? '#E11D48'
+                    : '#4F46E5'
+                : '#0F172A';
 
             doc
               .fillColor(textColor)

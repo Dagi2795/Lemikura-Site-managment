@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Card, NoticeBanner, StateNotice } from '../components/ui';
+import { Badge, Card, IconBox, NoticeBanner, StateNotice } from '../components/ui';
 import { apiClient } from '../lib/api';
-import { colors, spacing } from '../theme/tokens';
+import { colors, radii, spacing } from '../theme/tokens';
 
 export function PermissionsCatalogScreen() {
   const query = useQuery({
@@ -44,12 +44,17 @@ export function PermissionsCatalogScreen() {
         grouped.map(([category, items]) => (
           <Card key={category} style={{ gap: spacing.sm }}>
             <View style={styles.rowBetween}>
-              <Text style={styles.category}>{category}</Text>
-              <Badge label={`${items.length}`} variant="neutral" />
+              <View style={styles.catLeft}>
+                <IconBox icon="lock-open" tone="primary" size="sm" />
+                <Text style={styles.category}>{category}</Text>
+              </View>
+              <Badge label={`${items.length} keys`} variant="primary" />
             </View>
             {items.map((item) => (
               <View key={item.id} style={styles.item}>
-                <Text style={styles.code}>{item.code}</Text>
+                <View style={styles.codePill}>
+                  <Text style={styles.code}>{item.code}</Text>
+                </View>
                 <Text style={styles.desc}>{item.description}</Text>
               </View>
             ))}
@@ -62,15 +67,23 @@ export function PermissionsCatalogScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  body: { padding: spacing.md, gap: spacing.md },
+  body: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  catLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   category: { fontSize: 15, fontWeight: '700', color: colors.primary },
   item: {
-    paddingTop: spacing.xs,
+    paddingTop: spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: colors.outlineVariant,
-    gap: 2,
+    borderTopColor: colors.surfaceContainer,
+    gap: 4,
   },
-  code: { fontSize: 13, fontWeight: '700', color: colors.onSurface },
-  desc: { fontSize: 12, color: colors.onSurfaceVariant },
+  codePill: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.primaryContainer,
+    borderRadius: radii.sm,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  code: { fontSize: 12, fontWeight: '700', color: colors.primary },
+  desc: { fontSize: 12, color: colors.onSurfaceVariant, lineHeight: 17 },
 });

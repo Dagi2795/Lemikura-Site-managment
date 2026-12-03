@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { DISPLAY_TIMEZONE, PERMISSION_KEYS } from '@repo/shared-types';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
+import { DEFAULT_SUB_CITY, DISPLAY_TIMEZONE, PERMISSION_KEYS } from '@repo/shared-types';
 import { changePasswordSchema } from '@repo/validation';
 import { ApiClientError } from '@repo/api-client';
 import {
-  Badge,
   Button,
   Card,
+  InfoRow,
   ModalDialog,
   SafeTopHeader,
   TextField,
@@ -14,7 +15,7 @@ import {
 } from '../components/ui';
 import { apiClient } from '../lib/api';
 import { hasPermission, useAuthStore } from '../store/authStore';
-import { colors, radii, spacing } from '../theme/tokens';
+import { cardShadow, colors, radii, spacing } from '../theme/tokens';
 
 export function ProfileScreen({
   navigation,
@@ -26,6 +27,7 @@ export function ProfileScreen({
   const clearSession = useAuthStore((s) => s.clearSession);
 
   const [pwdVisible, setPwdVisible] = useState(false);
+  const [showPasswords, setShowPasswords] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -70,106 +72,138 @@ export function ProfileScreen({
     }
   }
 
+  const eyeToggle = (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={showPasswords ? 'Hide passwords' : 'Show passwords'}
+      onPress={() => setShowPasswords((prev) => !prev)}
+      style={{ padding: 6 }}
+    >
+      <MaterialIcons
+        name={showPasswords ? 'visibility-off' : 'visibility'}
+        size={20}
+        color={colors.onSurfaceVariant}
+      />
+    </Pressable>
+  );
+
   return (
     <View style={styles.root}>
-      <SafeTopHeader>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.headerTitle}>Profile</Text>
-          <Text style={styles.headerSub}>Account &amp; session settings</Text>
-        </View>
-      </SafeTopHeader>
+      <SafeTopHeader
+        title="Profile"
+        subtitle="Account & session settings"
+        icon="person"
+        tone="primary"
+      />
       <ScrollView contentContainerStyle={styles.body}>
-      <Card style={styles.identityCard}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{getInitials(user?.fullName ?? 'ET')}</Text>
+        <View style={[styles.heroCard, cardShadow]}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{getInitials(user?.fullName ?? 'LK')}</Text>
+          </View>
+          <Text style={styles.name}>{user?.fullName}</Text>
+          <Text style={styles.contact}>
+            {[user?.email, user?.phoneE164].filter(Boolean).join(' · ')}
+          </Text>
+          <View style={styles.rolesWrap}>
+            {(user?.roles ?? []).map((r) => (
+              <View key={r.id} style={styles.rolePill}>
+                <Text style={styles.rolePillText}>{r.name}</Text>
+              </View>
+            ))}
+          </View>
         </View>
-        <Text style={styles.name}>{user?.fullName}</Text>
-        <Text style={styles.contact}>
-          {[user?.email, user?.phoneE164].filter(Boolean).join(' · ')}
-        </Text>
-        <View style={styles.rolesWrap}>
-          {(user?.roles ?? []).map((r) => (
-            <Badge key={r.id} label={r.name} variant="primary" />
-          ))}
-        </View>
-      </Card>
 
-      <Card style={{ gap: spacing.sm }}>
-        <View style={styles.kvRow}>
-          <Text style={styles.k}>Calendar &amp; Time</Text>
-          <Text style={styles.v}>Ethiopian Calendar · {DISPLAY_TIMEZONE}</Text>
-        </View>
-        <View style={styles.kvRow}>
-          <Text style={styles.k}>Location Collection</Text>
-          <Text style={styles.v}>Disabled (Manual entry only)</Text>
-        </View>
-        <View style={styles.kvRow}>
-          <Text style={styles.k}>Effective Permissions</Text>
-          <Text style={styles.v}>{user?.permissions.length ?? 0} granted</Text>
-        </View>
-      </Card>
+        <Card style={{ gap: 2 }}>
+          <Text style={styles.sectionTitle}>Workspace &amp; Policy</Text>
+          <InfoRow label="Sub-city Scope" value={DEFAULT_SUB_CITY} icon="location-city" />
+          <InfoRow
+            label="Calendar & Time"
+            value={`Ethiopian · ${DISPLAY_TIMEZONE}`}
+            icon="schedule"
+          />
+          <InfoRow
+            label="GPS Collection"
+            value="Disabled (Manual entry)"
+            icon="location-off"
+          />
+          <InfoRow
+            label="Permissions"
+            value={`${user?.permissions.length ?? 0} granted`}
+            icon="verified-user"
+            valueColor={colors.accent}
+            hideDivider
+          />
+        </Card>
 
-      {canFieldVisits ? (
-        <Button
-          label="My Field Site Visits"
-          variant="secondary"
-          icon="engineering"
-          onPress={() => navigation.navigate('EmployeeFieldHome')}
-        />
-      ) : null}
+        <Card style={{ gap: spacing.sm }}>
+          <Text style={styles.sectionTitle}>Account Actions</Text>
+          {canFieldVisits ? (
+            <Button
+              label="My Field Site Visits"
+              variant="secondary"
+              icon="engineering"
+              onPress={() => navigation.navigate('EmployeeFieldHome')}
+            />
+          ) : null}
 
-      <Button
-        label="Change Password"
-        variant="secondary"
-        icon="lock-outline"
-        onPress={() => {
-          setPwdError(null);
-          setCurrentPassword('');
-          setNewPassword('');
-          setConfirmPassword('');
-          setPwdVisible(true);
-        }}
-      />
+          <Button
+            label="Change Password"
+            variant="secondary"
+            icon="lock-outline"
+            onPress={() => {
+              setPwdError(null);
+              setShowPasswords(false);
+              setCurrentPassword('');
+              setNewPassword('');
+              setConfirmPassword('');
+              setPwdVisible(true);
+            }}
+          />
 
-      <Button
-        label="Sign Out"
-        variant="destructive"
-        icon="logout"
-        onPress={() => void handleLogout()}
-      />
+          <Button
+            label="Sign Out"
+            variant="destructive"
+            icon="logout"
+            onPress={() => void handleLogout()}
+          />
+        </Card>
 
-      <ModalDialog
-        visible={pwdVisible}
-        title="Change Password"
-        subtitle="Changing your password revokes all active sessions."
-        onClose={() => setPwdVisible(false)}
-        footer={
-          <>
-            <Button label="Cancel" variant="secondary" onPress={() => setPwdVisible(false)} />
-            <Button label="Update Password" loading={savingPwd} onPress={handleChangePassword} />
-          </>
-        }
-      >
-        <TextField
-          label="Current Password"
-          secureTextEntry
-          value={currentPassword}
-          onChangeText={setCurrentPassword}
-        />
-        <TextField
-          label="New Password"
-          secureTextEntry
-          value={newPassword}
-          onChangeText={setNewPassword}
-        />
-        <TextField
-          label="Confirm New Password"
-          secureTextEntry
-          value={confirmPassword}
-          onChangeText={setConfirmPassword}
-          error={pwdError}
-        />
-      </ModalDialog>
+        <ModalDialog
+          visible={pwdVisible}
+          title="Change Password"
+          subtitle="Changing your password revokes all active sessions."
+          onClose={() => setPwdVisible(false)}
+          footer={
+            <>
+              <Button label="Cancel" variant="secondary" onPress={() => setPwdVisible(false)} />
+              <Button label="Update Password" loading={savingPwd} onPress={handleChangePassword} />
+            </>
+          }
+        >
+          <TextField
+            label="Current Password"
+            icon="vpn-key"
+            secureTextEntry={!showPasswords}
+            value={currentPassword}
+            onChangeText={setCurrentPassword}
+            rightElement={eyeToggle}
+          />
+          <TextField
+            label="New Password"
+            icon="lock-outline"
+            secureTextEntry={!showPasswords}
+            value={newPassword}
+            onChangeText={setNewPassword}
+          />
+          <TextField
+            label="Confirm New Password"
+            icon="verified-user"
+            secureTextEntry={!showPasswords}
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            error={pwdError}
+          />
+        </ModalDialog>
       </ScrollView>
     </View>
   );
@@ -177,30 +211,46 @@ export function ProfileScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  headerTitle: { fontSize: 18, fontWeight: '700', color: colors.onSurface },
-  headerSub: { fontSize: 12, color: colors.onSurfaceVariant },
-  body: { padding: spacing.md, gap: spacing.md },
-  identityCard: { alignItems: 'center', gap: 6, paddingVertical: spacing.lg },
-  avatar: {
-    width: 60,
-    height: 60,
-    borderRadius: radii.full,
+  body: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
+  heroCard: {
     backgroundColor: colors.primary,
+    borderRadius: radii.lg,
+    alignItems: 'center',
+    gap: 6,
+    padding: spacing.lg,
+  },
+  avatar: {
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    borderWidth: 2,
+    borderColor: 'rgba(255,255,255,0.35)',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
   },
-  avatarText: { color: colors.onPrimary, fontSize: 20, fontWeight: '700' },
-  name: { fontSize: 18, fontWeight: '700', color: colors.onSurface },
-  contact: { fontSize: 13, color: colors.onSurfaceVariant },
-  rolesWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
-  kvRow: {
+  avatarText: { color: '#FFFFFF', fontSize: 22, fontWeight: '700' },
+  name: { fontSize: 19, fontWeight: '700', color: '#FFFFFF' },
+  contact: { fontSize: 13, color: '#C7D2FE' },
+  rolesWrap: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.surfaceContainer,
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 6,
+    marginTop: 6,
   },
-  k: { fontSize: 13, color: colors.onSurfaceVariant },
-  v: { fontSize: 13, fontWeight: '600', color: colors.onSurface },
+  rolePill: {
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    borderRadius: radii.full,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+  },
+  rolePillText: { fontSize: 11, fontWeight: '700', color: '#FFFFFF' },
+  sectionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.primary,
+    marginBottom: 4,
+  },
 });

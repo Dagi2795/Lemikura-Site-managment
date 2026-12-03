@@ -1,10 +1,18 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { PERMISSION_KEYS } from '@repo/shared-types';
-import { Badge, Card, NoticeBanner, SafeTopHeader } from '../components/ui';
+import { DEFAULT_SUB_CITY, PERMISSION_KEYS } from '@repo/shared-types';
+import {
+  Badge,
+  Card,
+  IconBox,
+  NoticeBanner,
+  SafeTopHeader,
+  SectionHeader,
+  type Tone,
+} from '../components/ui';
 import { hasPermission, useAuthStore } from '../store/authStore';
-import { colors, radii, spacing } from '../theme/tokens';
+import { cardShadow, colors, radii, spacing } from '../theme/tokens';
 
 export function ManagementHubScreen({
   navigation,
@@ -14,69 +22,96 @@ export function ManagementHubScreen({
   const user = useAuthStore((s) => s.user);
   const primaryRole = user?.roles[0]?.name ?? 'Administrator';
 
-  const modules = [
+  const modules: {
+    title: string;
+    subtitle: string;
+    icon: keyof typeof MaterialIcons.glyphMap;
+    route: string;
+    visible: boolean;
+    tone: Tone;
+    tag: string;
+  }[] = [
     {
       title: 'User Management',
       subtitle: 'List, search, create, edit, assign roles, reset password',
-      icon: 'group' as const,
+      icon: 'group',
       route: 'UsersList',
       visible: hasPermission(user, PERMISSION_KEYS.USERS_READ),
-      tintBg: colors.primaryContainer,
-      tintFg: colors.primary,
+      tone: 'primary',
+      tag: 'Directory',
     },
     {
       title: 'Role Management',
       subtitle: 'Create, edit, disable database roles · Super Admin protected',
-      icon: 'badge' as const,
+      icon: 'badge',
       route: 'RolesList',
       visible: hasPermission(user, PERMISSION_KEYS.ROLES_READ),
-      tintBg: colors.primaryContainer,
-      tintFg: colors.primary,
+      tone: 'secondary',
+      tag: 'Access',
     },
     {
       title: 'Permissions Catalog',
       subtitle: 'Read-only source-controlled permission definitions',
-      icon: 'verified-user' as const,
+      icon: 'verified-user',
       route: 'PermissionsCatalog',
       visible: hasPermission(user, PERMISSION_KEYS.PERMISSIONS_READ),
-      tintBg: colors.accentContainer,
-      tintFg: colors.accent,
+      tone: 'accent',
+      tag: 'Catalog',
     },
     {
       title: 'Audit Logs',
       subtitle: 'Immutable administrative & security action trail',
-      icon: 'receipt-long' as const,
+      icon: 'receipt-long',
       route: 'AuditLogs',
       visible: hasPermission(user, PERMISSION_KEYS.AUDIT_READ),
-      tintBg: colors.surfaceContainer,
-      tintFg: colors.onSurfaceVariant,
+      tone: 'warning',
+      tag: 'Security',
     },
-  ].filter((m) => m.visible);
+  ];
+
+  const visibleModules = modules.filter((m) => m.visible);
 
   return (
     <View style={styles.root}>
-      <SafeTopHeader>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Management</Text>
-          <Text style={styles.subtitle}>Permission-gated governance modules</Text>
-        </View>
-        <Badge label={primaryRole} variant="primary" />
-      </SafeTopHeader>
+      <SafeTopHeader
+        title="Management"
+        subtitle={`${DEFAULT_SUB_CITY} governance modules`}
+        icon="admin-panel-settings"
+        tone="primary"
+        rightElement={<Badge label={primaryRole} variant="primary" />}
+      />
 
       <ScrollView contentContainerStyle={styles.body}>
-        {modules.map((mod) => (
+        <View style={[styles.heroCard, cardShadow]}>
+          <View style={styles.heroIconWrap}>
+            <MaterialIcons name="shield" size={24} color="#FFFFFF" />
+          </View>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.heroTitle}>Governance &amp; RBAC</Text>
+            <Text style={styles.heroSub}>
+              {visibleModules.length} enabled module(s) · Permission-enforced by backend
+            </Text>
+          </View>
+        </View>
+
+        <SectionHeader title="Administration Modules" count={visibleModules.length} />
+
+        {visibleModules.map((mod) => (
           <Pressable key={mod.route} onPress={() => navigation.navigate(mod.route)}>
             <Card style={styles.moduleCard}>
               <View style={styles.moduleLeft}>
-                <View style={[styles.iconBox, { backgroundColor: mod.tintBg }]}>
-                  <MaterialIcons name={mod.icon} size={22} color={mod.tintFg} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.modTitle}>{mod.title}</Text>
+                <IconBox icon={mod.icon} tone={mod.tone} size="lg" />
+                <View style={{ flex: 1, gap: 3 }}>
+                  <View style={styles.titleRow}>
+                    <Text style={styles.modTitle}>{mod.title}</Text>
+                    <Badge label={mod.tag} variant={mod.tone === 'secondary' ? 'primary' : mod.tone} />
+                  </View>
                   <Text style={styles.modSub}>{mod.subtitle}</Text>
                 </View>
               </View>
-              <MaterialIcons name="chevron-right" size={22} color={colors.onSurfaceVariant} />
+              <View style={styles.chevronCircle}>
+                <MaterialIcons name="chevron-right" size={20} color={colors.primary} />
+              </View>
             </Card>
           </Pressable>
         ))}
@@ -94,18 +129,25 @@ export function ManagementHubScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  header: {
-    backgroundColor: colors.surfaceLowest,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.outlineVariant,
+  body: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
+  heroCard: {
+    backgroundColor: colors.primary,
+    borderRadius: radii.md,
     padding: spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: spacing.md,
   },
-  title: { fontSize: 18, fontWeight: '700', color: colors.onSurface },
-  subtitle: { fontSize: 12, color: colors.onSurfaceVariant },
-  body: { padding: spacing.md, gap: spacing.sm },
+  heroIconWrap: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.default,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  heroTitle: { fontSize: 16, fontWeight: '700', color: '#FFFFFF' },
+  heroSub: { fontSize: 12, color: '#C7D2FE' },
   moduleCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -113,13 +155,15 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   moduleLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1 },
-  iconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: radii.default,
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  modTitle: { fontSize: 15, fontWeight: '700', color: colors.onSurface },
+  modSub: { fontSize: 12, color: colors.onSurfaceVariant, lineHeight: 17 },
+  chevronCircle: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colors.primaryContainer,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  modTitle: { fontSize: 15, fontWeight: '700', color: colors.onSurface },
-  modSub: { fontSize: 12, color: colors.onSurfaceVariant },
 });

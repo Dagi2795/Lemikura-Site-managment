@@ -1,8 +1,21 @@
+import Constants from 'expo-constants';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { NativeModules } from 'react-native';
 import { createApiClient, type VisitFilterParams } from '@repo/api-client';
 import { useAuthStore } from '../store/authStore';
+
+const IPV4_HOST_RE = /^(\d{1,3}\.){3}\d{1,3}$/;
+
+function extractIpv4Host(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw.replace(/^https?:\/\//, '');
+  const host = cleaned.split('/')[0]?.split(':')[0]?.trim();
+  if (host && IPV4_HOST_RE.test(host) && host !== '127.0.0.1') {
+    return host;
+  }
+  return null;
+}
 
 function resolveApiBaseUrl(): string {
   const configured = process.env.EXPO_PUBLIC_API_URL?.trim();
@@ -10,14 +23,12 @@ function resolveApiBaseUrl(): string {
     return configured;
   }
 
-  // In Expo Go / Metro dev mode, reuse the active Metro bundler host IP so Wi-Fi IP changes never break API calls
-  const scriptUrl: unknown = NativeModules?.SourceCode?.scriptURL;
-  if (typeof scriptUrl === 'string') {
-    const match = scriptUrl.match(/^https?:\/\/([^/:]+)(?::\d+)?/);
-    const metroHost = match?.[1];
-    if (metroHost && metroHost !== 'localhost' && metroHost !== '127.0.0.1') {
-      return `http://${metroHost}:3000`;
-    }
+  // In Expo Go / Metro dev mode, reuse the active Metro LAN IPv4 host so DHCP IP changes never break API calls
+  const metroHost =
+    extractIpv4Host(Constants.expoConfig?.hostUri) ??
+    extractIpv4Host(NativeModules?.SourceCode?.scriptURL);
+  if (metroHost) {
+    return `http://${metroHost}:3000`;
   }
 
   return configured || 'http://localhost:3000';

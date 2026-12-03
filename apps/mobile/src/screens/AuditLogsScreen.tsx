@@ -1,10 +1,20 @@
 import React, { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { formatAddisAbabaDateTime } from '@repo/validation';
-import { Badge, Button, Card, Chip, StateNotice, TextField } from '../components/ui';
+import {
+  Badge,
+  Card,
+  Chip,
+  IconBox,
+  PagerBar,
+  SearchBar,
+  SectionHeader,
+  StateNotice,
+} from '../components/ui';
 import { apiClient } from '../lib/api';
-import { colors, spacing } from '../theme/tokens';
+import { colors, radii, spacing } from '../theme/tokens';
 
 export function AuditLogsScreen() {
   const [search, setSearch] = useState('');
@@ -28,19 +38,18 @@ export function AuditLogsScreen() {
   return (
     <View style={styles.root}>
       <View style={styles.filterBar}>
-        <TextField
-          label="Search audit events"
-          icon="search"
-          placeholder="Action, actor, target, or reason..."
+        <SearchBar
           value={search}
           onChangeText={(v) => {
             setSearch(v);
             setPage(1);
           }}
+          placeholder="Search action, actor, target, or reason..."
         />
         <View style={styles.chips}>
           <Chip
             label="All Outcomes"
+            icon="list-alt"
             selected={!outcome}
             onPress={() => {
               setOutcome(undefined);
@@ -49,6 +58,7 @@ export function AuditLogsScreen() {
           />
           <Chip
             label="Success"
+            icon="check-circle-outline"
             selected={outcome === 'SUCCESS'}
             onPress={() => {
               setOutcome('SUCCESS');
@@ -57,6 +67,7 @@ export function AuditLogsScreen() {
           />
           <Chip
             label="Failure"
+            icon="error-outline"
             selected={outcome === 'FAILURE'}
             onPress={() => {
               setOutcome('FAILURE');
@@ -72,6 +83,10 @@ export function AuditLogsScreen() {
           <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
         }
       >
+        {!query.isLoading && !query.isError ? (
+          <SectionHeader title="Security & Admin Events" count={query.data?.total ?? 0} />
+        ) : null}
+
         {query.isLoading ? (
           <StateNotice kind="loading" message="Loading audit trail..." />
         ) : query.isError ? (
@@ -80,40 +95,49 @@ export function AuditLogsScreen() {
           <StateNotice kind="empty" message="No audit events matched your filters." />
         ) : (
           <>
-            {items.map((log) => (
-              <Card key={log.id} style={{ gap: 4 }}>
-                <View style={styles.rowBetween}>
-                  <Text style={styles.actionText}>{log.action}</Text>
-                  <Badge
-                    label={log.outcome}
-                    variant={log.outcome === 'SUCCESS' ? 'success' : 'error'}
-                  />
-                </View>
-                <Text style={styles.actorText}>
-                  Actor: {log.actorName ?? 'Anonymous / System'} · Target: {log.targetType}
-                </Text>
-                {log.reason ? <Text style={styles.reasonText}>Reason: {log.reason}</Text> : null}
-                <Text style={styles.timeText}>{formatAddisAbabaDateTime(log.occurredAt)}</Text>
-              </Card>
-            ))}
+            {items.map((log) => {
+              const isSuccess = log.outcome === 'SUCCESS';
+              return (
+                <Card key={log.id} style={{ gap: spacing.xs }}>
+                  <View style={styles.rowBetween}>
+                    <View style={styles.titleRow}>
+                      <IconBox
+                        icon={isSuccess ? 'verified' : 'gpp-bad'}
+                        tone={isSuccess ? 'success' : 'error'}
+                        size="sm"
+                      />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.actionText} numberOfLines={1}>
+                          {log.action}
+                        </Text>
+                        <Text style={styles.actorText} numberOfLines={1}>
+                          {log.actorName ?? 'Anonymous / System'} · {log.targetType}
+                        </Text>
+                      </View>
+                    </View>
+                    <Badge label={log.outcome} variant={isSuccess ? 'success' : 'error'} />
+                  </View>
 
-            <View style={styles.pager}>
-              <Button
-                label="Previous"
-                variant="secondary"
-                disabled={page <= 1}
-                onPress={() => setPage((p) => Math.max(1, p - 1))}
-              />
-              <Text style={styles.pageText}>
-                Page {page} of {totalPages}
-              </Text>
-              <Button
-                label="Next"
-                variant="secondary"
-                disabled={page >= totalPages}
-                onPress={() => setPage((p) => p + 1)}
-              />
-            </View>
+                  {log.reason ? (
+                    <View style={styles.reasonBox}>
+                      <Text style={styles.reasonText}>Reason: {log.reason}</Text>
+                    </View>
+                  ) : null}
+
+                  <View style={styles.timeRow}>
+                    <MaterialIcons name="schedule" size={13} color={colors.onSurfaceVariant} />
+                    <Text style={styles.timeText}>{formatAddisAbabaDateTime(log.occurredAt)}</Text>
+                  </View>
+                </Card>
+              );
+            })}
+
+            <PagerBar
+              page={page}
+              totalPages={totalPages}
+              onPrev={() => setPage((p) => Math.max(1, p - 1))}
+              onNext={() => setPage((p) => p + 1)}
+            />
           </>
         )}
       </ScrollView>
@@ -123,14 +147,22 @@ export function AuditLogsScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  filterBar: { padding: spacing.md, gap: spacing.xs },
-  chips: { flexDirection: 'row', gap: spacing.xs },
-  list: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg, gap: spacing.sm },
+  filterBar: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.sm },
+  chips: { flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' },
+  list: { padding: spacing.md, gap: spacing.sm, paddingBottom: spacing.xl },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  actionText: { fontSize: 14, fontWeight: '700', color: colors.onSurface, flex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+  actionText: { fontSize: 14, fontWeight: '700', color: colors.onSurface },
   actorText: { fontSize: 12, color: colors.secondary, fontWeight: '600' },
+  reasonBox: {
+    backgroundColor: colors.surfaceLow,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    borderRadius: radii.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
   reasonText: { fontSize: 12, color: colors.onSurface },
+  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingTop: 2 },
   timeText: { fontSize: 11, color: colors.onSurfaceVariant, fontVariant: ['tabular-nums'] },
-  pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 8 },
-  pageText: { fontSize: 13, fontWeight: '600', color: colors.onSurfaceVariant },
 });

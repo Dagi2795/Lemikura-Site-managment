@@ -9,13 +9,13 @@ import {
   View,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { APP_NAME } from '@repo/shared-types';
+import { APP_NAME, DEFAULT_SUB_CITY } from '@repo/shared-types';
 import { loginSchema } from '@repo/validation';
 import { ApiClientError } from '@repo/api-client';
-import { Button, Card, TextField } from '../components/ui';
+import { Badge, Button, Card, NoticeBanner, TextField } from '../components/ui';
 import { API_BASE_URL, apiClient } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
-import { colors, radii, spacing } from '../theme/tokens';
+import { cardShadow, colors, radii, spacing } from '../theme/tokens';
 
 export function LoginScreen() {
   const setSession = useAuthStore((s) => s.setSession);
@@ -63,22 +63,31 @@ export function LoginScreen() {
       style={styles.root}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+      <View style={styles.topBackdrop} />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.container}>
           <View style={styles.brandHeader}>
-            <View style={styles.brandBadge}>
-              <MaterialIcons name="domain-verification" size={26} color={colors.onPrimary} />
+            <View style={[styles.brandBadge, cardShadow]}>
+              <MaterialIcons name="domain-verification" size={30} color={colors.onPrimary} />
             </View>
+            <Badge label={`${DEFAULT_SUB_CITY} Sub-City`} variant="primary" />
             <Text style={styles.brandTitle}>{APP_NAME}</Text>
             <Text style={styles.brandSubtitle}>
-              Sign in with your organization email or phone number to record site visits.
+              Field inspection &amp; permit governance portal
             </Text>
           </View>
 
-          <Card style={styles.authCard}>
+          <Card tone="primary" style={styles.authCard}>
+            <View style={styles.cardIntro}>
+              <Text style={styles.cardTitle}>Sign in to continue</Text>
+              <Text style={styles.cardHint}>
+                Use your organization email or Ethiopian phone number
+              </Text>
+            </View>
+
             <TextField
               label="Email or phone number"
               icon="person-outline"
@@ -86,7 +95,7 @@ export function LoginScreen() {
               onChangeText={setIdentifier}
               autoCapitalize="none"
               autoCorrect={false}
-              placeholder="dawit.tadesse@aacpa.gov.et or +251 9..."
+              placeholder="name@aacpa.gov.et or 09..."
               error={identifierError}
             />
 
@@ -116,20 +125,18 @@ export function LoginScreen() {
             />
 
             {submitError ? (
-              <View style={styles.submitErrorBox}>
-                <MaterialIcons name="error-outline" size={18} color={colors.error} />
-                <Text style={styles.submitErrorText}>{submitError}</Text>
-              </View>
+              <NoticeBanner variant="error" icon="error-outline" message={submitError} />
             ) : null}
 
-            <Button label="Sign In" onPress={handleSignIn} loading={submitting} />
-
-            <View style={styles.dividerRow}>
-              <Text style={styles.tzTag}>Ethiopian Calendar · Ethiopian Time (UTC+3)</Text>
-            </View>
+            <Button label="Sign In" icon="login" onPress={handleSignIn} loading={submitting} />
           </Card>
 
-          <Text style={styles.footerText}>Lemi Kura Sub-City Construction &amp; Site Permit Authority</Text>
+          <View style={styles.footerPill}>
+            <MaterialIcons name="schedule" size={14} color={colors.secondary} />
+            <Text style={styles.footerText}>
+              Ethiopian Calendar &amp; Time (UTC+3)
+            </Text>
+          </View>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -141,6 +148,16 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  topBackdrop: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 220,
+    backgroundColor: colors.primaryContainer,
+    borderBottomLeftRadius: 32,
+    borderBottomRightRadius: 32,
+  },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
@@ -149,65 +166,75 @@ const styles = StyleSheet.create({
   },
   container: {
     width: '100%',
-    maxWidth: 420,
+    maxWidth: 400,
     alignSelf: 'center',
     gap: spacing.lg,
   },
   brandHeader: {
-    gap: spacing.sm,
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   brandBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: radii.md,
+    width: 64,
+    height: 64,
+    borderRadius: radii.lg,
     backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 4,
   },
   brandTitle: {
-    fontSize: 28,
+    fontSize: 25,
     fontWeight: '700',
-    color: colors.onSurface,
-    letterSpacing: -0.25,
+    color: colors.primary,
+    letterSpacing: -0.4,
+    textAlign: 'center',
+    marginTop: 2,
   },
   brandSubtitle: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 18,
     color: colors.onSurfaceVariant,
+    textAlign: 'center',
   },
   authCard: {
     padding: spacing.lg,
     gap: spacing.md,
   },
-  eyeButton: {
-    padding: 8,
+  cardIntro: {
+    gap: 2,
+    paddingBottom: spacing.xs,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.surfaceContainer,
   },
-  submitErrorBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: colors.errorContainer,
-    borderRadius: radii.default,
-    padding: spacing.sm,
+  cardTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.onSurface,
   },
-  submitErrorText: {
-    flex: 1,
-    fontSize: 13,
-    color: colors.onErrorContainer,
-  },
-  dividerRow: {
-    alignItems: 'center',
-    paddingTop: spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: colors.outlineVariant,
-  },
-  tzTag: {
+  cardHint: {
     fontSize: 12,
     color: colors.onSurfaceVariant,
   },
+  eyeButton: {
+    padding: 8,
+  },
+  footerPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    alignSelf: 'center',
+    backgroundColor: colors.surfaceLowest,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    borderRadius: radii.full,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+  },
   footerText: {
-    textAlign: 'center',
     fontSize: 12,
+    fontWeight: '600',
     color: colors.onSurfaceVariant,
   },
 });

@@ -1,10 +1,20 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_SUB_CITY } from '@repo/shared-types';
 import { startSiteVisitSchema } from '@repo/validation';
 import { ApiClientError } from '@repo/api-client';
-import { Button, Card, ModalDialog, NoticeBanner, TextField } from '../components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  IconBox,
+  InfoRow,
+  ModalDialog,
+  NoticeBanner,
+  TextField,
+} from '../components/ui';
 import { apiClient } from '../lib/api';
 import { colors, radii, spacing } from '../theme/tokens';
 
@@ -85,15 +95,23 @@ export function StartSiteVisitScreen({
   return (
     <View style={styles.root}>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-        <NoticeBanner
-          variant="info"
-          icon="edit-note"
-          message="Enter the Lemi Kura site address manually from the permit record. GPS and background location tracking are disabled."
-        />
+        <Card tone="primary" style={styles.heroCard}>
+          <IconBox icon="add-location-alt" tone="primary" size="md" />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.heroTitle}>{subCity} Field Inspection</Text>
+            <Text style={styles.heroSub}>
+              Enter site &amp; building permit details manually. GPS tracking is disabled.
+            </Text>
+          </View>
+          <Badge label="Manual" variant="primary" />
+        </Card>
 
         <Card style={{ gap: spacing.md }}>
+          <Text style={styles.sectionTitle}>Permit &amp; Site Identity</Text>
+
           <TextField
             label="Building permit number"
+            icon="confirmation-number"
             required
             placeholder="e.g. AA-LK-2026-04182"
             value={permitNumber}
@@ -102,6 +120,7 @@ export function StartSiteVisitScreen({
           />
           <TextField
             label="Site / project name"
+            icon="business"
             required
             placeholder="e.g. Ayat Commercial Annex"
             value={siteName}
@@ -110,6 +129,7 @@ export function StartSiteVisitScreen({
           />
           <TextField
             label="Site address"
+            icon="place"
             required
             placeholder="e.g. Ayat Roundabout, Block 4"
             value={siteAddress}
@@ -118,15 +138,17 @@ export function StartSiteVisitScreen({
           />
 
           <View style={styles.twoCol}>
-            <View style={{ flex: 1, gap: 4 }}>
+            <View style={{ flex: 1, gap: 6 }}>
               <Text style={styles.label}>Sub-city</Text>
               <View style={styles.lockedBox}>
+                <MaterialIcons name="lock-outline" size={16} color={colors.secondary} />
                 <Text style={styles.lockedText}>{subCity}</Text>
               </View>
             </View>
             <View style={{ flex: 1 }}>
               <TextField
                 label="Woreda"
+                icon="pin-drop"
                 required
                 placeholder="e.g. 03"
                 value={woreda}
@@ -135,9 +157,14 @@ export function StartSiteVisitScreen({
               />
             </View>
           </View>
+        </Card>
+
+        <Card style={{ gap: spacing.md }}>
+          <Text style={styles.sectionTitle}>Inspection Details</Text>
 
           <TextField
             label="Visit purpose"
+            icon="assignment"
             required
             placeholder="e.g. Structural slab inspection"
             value={purpose}
@@ -147,13 +174,16 @@ export function StartSiteVisitScreen({
 
           <TextField
             label="Visit notes (optional)"
+            icon="notes"
             multiline
             placeholder="Inspection scope, structural phase, or site contact..."
             value={notes}
             onChangeText={setNotes}
           />
 
-          {submitError ? <Text style={styles.err}>{submitError}</Text> : null}
+          {submitError ? (
+            <NoticeBanner variant="error" icon="error-outline" message={submitError} />
+          ) : null}
 
           <Button label="Review & Start Visit" icon="play-arrow" onPress={handleReview} />
         </Card>
@@ -170,6 +200,7 @@ export function StartSiteVisitScreen({
             <Button
               label="Confirm Start"
               variant="accent"
+              icon="play-arrow"
               loading={submitting}
               onPress={handleConfirmStart}
             />
@@ -177,13 +208,11 @@ export function StartSiteVisitScreen({
         }
       >
         <View style={styles.summaryBox}>
-          <Text style={styles.summaryLabel}>Permit &amp; Site</Text>
-          <Text style={styles.summaryMono}>{permitNumber.trim()}</Text>
-          <Text style={styles.summarySite}>{siteName.trim()}</Text>
-          <Text style={styles.summaryLoc}>
-            {subCity}, Woreda {woreda.trim()} · {siteAddress.trim()}
-          </Text>
-          <Text style={styles.summaryLoc}>Purpose: {purpose.trim()}</Text>
+          <InfoRow label="Permit No." value={permitNumber.trim()} icon="confirmation-number" mono />
+          <InfoRow label="Site" value={siteName.trim()} icon="business" />
+          <InfoRow label="Location" value={`${subCity}, Woreda ${woreda.trim()}`} icon="place" />
+          <InfoRow label="Address" value={siteAddress.trim()} icon="signpost" />
+          <InfoRow label="Purpose" value={purpose.trim()} icon="assignment" hideDivider />
         </View>
       </ModalDialog>
     </View>
@@ -192,30 +221,35 @@ export function StartSiteVisitScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  body: { padding: spacing.md, gap: spacing.md },
+  body: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
+  heroCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  heroTitle: { fontSize: 15, fontWeight: '700', color: colors.onSurface },
+  heroSub: { fontSize: 12, color: colors.onSurfaceVariant, lineHeight: 17 },
+  sectionTitle: { fontSize: 15, fontWeight: '700', color: colors.primary },
   twoCol: { flexDirection: 'row', gap: spacing.sm },
-  label: { fontSize: 12, fontWeight: '600', color: colors.onSurface },
+  label: { fontSize: 13, fontWeight: '600', color: colors.onSurface },
   lockedBox: {
-    minHeight: 44,
+    minHeight: 46,
     borderRadius: radii.default,
     borderWidth: 1,
-    borderColor: colors.outlineVariant,
-    backgroundColor: colors.surfaceContainer,
+    borderColor: '#C7D2FE',
+    backgroundColor: colors.primaryContainer,
     paddingHorizontal: 12,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
-  lockedText: { fontSize: 14, fontWeight: '600', color: colors.onSurface },
-  err: { fontSize: 12, color: colors.error },
+  lockedText: { fontSize: 14, fontWeight: '700', color: colors.primary },
   summaryBox: {
     backgroundColor: colors.surfaceLow,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
     borderRadius: radii.default,
-    padding: spacing.md,
-    gap: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
   },
-  summaryLabel: { fontSize: 11, fontWeight: '700', color: colors.onSurfaceVariant },
-  summaryMono: { fontSize: 13, fontWeight: '600', color: colors.onSurface },
-  summarySite: { fontSize: 16, fontWeight: '700', color: colors.onSurface },
-  summaryLoc: { fontSize: 13, color: colors.onSurfaceVariant },
 });

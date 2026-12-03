@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   DEFAULT_SUB_CITY,
@@ -16,6 +17,7 @@ import {
 } from '@repo/validation';
 import { ApiClientError } from '@repo/api-client';
 import {
+  Avatar,
   Badge,
   Button,
   Card,
@@ -23,6 +25,7 @@ import {
   ModalDialog,
   NoticeBanner,
   SafeTopHeader,
+  SearchBar,
   StateNotice,
   TextField,
   VisitStatusBadge,
@@ -144,38 +147,39 @@ export function LiveMonitoringScreen({
 
   const visitItems = visitsQuery.data?.items ?? [];
   const whereaboutsItems = whereaboutsQuery.data?.items ?? [];
+  const onSiteCount = whereaboutsItems.filter((e) => e.status === 'on_site').length;
+  const offSiteCount = whereaboutsItems.filter((e) => e.status !== 'on_site').length;
   const totalLabel =
     activeTab === 'whereabouts'
-      ? `${whereaboutsQuery.data?.total ?? 0} employees`
-      : `${visitsQuery.data?.total ?? 0} matching`;
+      ? `${whereaboutsQuery.data?.total ?? 0} employees · ${DEFAULT_SUB_CITY}`
+      : `${visitsQuery.data?.total ?? 0} matching · Eth. Time`;
 
   return (
     <View style={styles.root}>
-      <SafeTopHeader>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Employee &amp; Site Monitoring</Text>
-          <Text style={styles.subtitle}>
-            {totalLabel} · {DEFAULT_SUB_CITY} · Eth. Time
-          </Text>
-        </View>
-        <Badge label="Live" variant="accent" />
-      </SafeTopHeader>
+      <SafeTopHeader
+        title="Site Monitoring"
+        subtitle={totalLabel}
+        icon="engineering"
+        tone="accent"
+        rightElement={<Badge label="Live" variant="accent" dot />}
+      />
 
       <View style={styles.filters}>
-        <TextField
-          icon="search"
-          placeholder="Search employee name, phone, site, woreda, or permit..."
+        <SearchBar
           value={search}
           onChangeText={setSearch}
+          placeholder="Search employee, phone, site, woreda, or permit..."
         />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           <Chip
-            label="Employee Whereabouts"
+            label="Whereabouts"
+            icon="people-outline"
             selected={activeTab === 'whereabouts'}
             onPress={() => setActiveTab('whereabouts')}
           />
           <Chip
             label="In Progress"
+            icon="timelapse"
             selected={activeTab === 'in_progress'}
             onPress={() => setActiveTab('in_progress')}
           />
@@ -183,16 +187,19 @@ export function LiveMonitoringScreen({
             <>
               <Chip
                 label="All Visits"
+                icon="list-alt"
                 selected={activeTab === 'all'}
                 onPress={() => setActiveTab('all')}
               />
               <Chip
                 label="Completed"
+                icon="check-circle-outline"
                 selected={activeTab === 'completed'}
                 onPress={() => setActiveTab('completed')}
               />
               <Chip
                 label="Cancelled"
+                icon="cancel"
                 selected={activeTab === 'cancelled'}
                 onPress={() => setActiveTab('cancelled')}
               />
@@ -217,6 +224,19 @@ export function LiveMonitoringScreen({
           />
         }
       >
+        {activeTab === 'whereabouts' && !whereaboutsQuery.isLoading && whereaboutsItems.length > 0 ? (
+          <View style={styles.summaryStrip}>
+            <Card style={[styles.summaryTile, { borderColor: '#A7F3D0' }]}>
+              <Text style={[styles.summaryNum, { color: colors.accent }]}>{onSiteCount}</Text>
+              <Text style={styles.summaryLabel}>On Site Now</Text>
+            </Card>
+            <Card style={styles.summaryTile}>
+              <Text style={styles.summaryNum}>{offSiteCount}</Text>
+              <Text style={styles.summaryLabel}>Off Site</Text>
+            </Card>
+          </View>
+        ) : null}
+
         {activeTab === 'whereabouts' ? (
           whereaboutsQuery.isLoading ? (
             <StateNotice kind="loading" message="Loading employee locations..." />
@@ -231,67 +251,71 @@ export function LiveMonitoringScreen({
           ) : (
             whereaboutsItems.map((emp) => {
               const visit = emp.activeVisit ?? emp.lastVisit;
+              const isOnSite = emp.status === 'on_site';
               return (
-                <Card key={emp.employeeId} accentBorder={emp.status === 'on_site'} style={{ gap: spacing.sm }}>
+                <Card key={emp.employeeId} accentBorder={isOnSite} style={{ gap: spacing.sm }}>
                   <Pressable
                     disabled={!visit}
                     onPress={() =>
                       visit ? navigation.navigate('VisitDetail', { visitId: visit.id }) : undefined
                     }
+                    style={{ gap: spacing.sm }}
                   >
                     <View style={styles.rowBetween}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.empHeading}>{emp.fullName}</Text>
-                        <Text style={styles.contactSub}>
-                          {[emp.phoneE164, emp.email].filter(Boolean).join(' · ')}
-                        </Text>
+                      <View style={styles.personRow}>
+                        <Avatar name={emp.fullName} size="md" variant={isOnSite ? 'accent' : 'soft'} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.empHeading} numberOfLines={1}>
+                            {emp.fullName}
+                          </Text>
+                          <Text style={styles.contactSub} numberOfLines={1}>
+                            {[emp.phoneE164, emp.email].filter(Boolean).join(' · ') || 'No contact listed'}
+                          </Text>
+                        </View>
                       </View>
                       <Badge
-                        label={emp.status === 'on_site' ? 'On Site' : 'Off Site'}
-                        variant={emp.status === 'on_site' ? 'accent' : 'neutral'}
-                        dot={emp.status === 'on_site'}
+                        label={isOnSite ? 'On Site' : 'Off Site'}
+                        variant={isOnSite ? 'accent' : 'neutral'}
+                        dot={isOnSite}
                       />
                     </View>
 
                     {emp.activeVisit ? (
-                      <View style={styles.metaGrid}>
-                        <View style={styles.metaCol}>
-                          <Text style={styles.metaKey}>Current Site</Text>
-                          <Text style={styles.metaMono}>{emp.activeVisit.siteName}</Text>
-                        </View>
-                        <View style={styles.metaCol}>
-                          <Text style={styles.metaKey}>Location</Text>
-                          <Text style={styles.metaVal}>
-                            {emp.activeVisit.subCity}, Woreda {emp.activeVisit.woreda}
+                      <View style={[styles.siteStrip, styles.siteStripActive]}>
+                        <View style={styles.rowBetween}>
+                          <Text style={styles.siteTitle} numberOfLines={1}>
+                            {emp.activeVisit.siteName}
+                          </Text>
+                          <Text style={styles.elapsedPill}>
+                            {formatDuration(emp.activeVisit.startedAt)}
                           </Text>
                         </View>
-                        <View style={styles.metaCol}>
-                          <Text style={styles.metaKey}>Permit</Text>
-                          <Text style={styles.metaMono}>{emp.activeVisit.permitNumber}</Text>
+                        <View style={styles.metaInlineRow}>
+                          <MaterialIcons name="location-on" size={14} color={colors.accent} />
+                          <Text style={styles.metaInlineText} numberOfLines={1}>
+                            {emp.activeVisit.subCity}, Woreda {emp.activeVisit.woreda} ·{' '}
+                            {emp.activeVisit.permitNumber}
+                          </Text>
                         </View>
-                        <View style={styles.metaCol}>
-                          <Text style={styles.metaKey}>Started / Elapsed</Text>
-                          <Text style={[styles.metaMono, { color: colors.accent }]}>
-                            {formatAddisAbabaTime(emp.activeVisit.startedAt)} (
-                            {formatDuration(emp.activeVisit.startedAt)})
+                        <View style={styles.metaInlineRow}>
+                          <MaterialIcons name="schedule" size={14} color={colors.onSurfaceVariant} />
+                          <Text style={styles.metaInlineText}>
+                            Started {formatAddisAbabaTime(emp.activeVisit.startedAt)}
                           </Text>
                         </View>
                       </View>
                     ) : emp.lastVisit ? (
-                      <View style={styles.metaGrid}>
-                        <View style={styles.metaCol}>
-                          <Text style={styles.metaKey}>Last Known Site</Text>
-                          <Text style={styles.metaVal}>{emp.lastVisit.siteName}</Text>
-                        </View>
-                        <View style={styles.metaCol}>
-                          <Text style={styles.metaKey}>Location</Text>
-                          <Text style={styles.metaVal}>
-                            {emp.lastVisit.subCity}, Woreda {emp.lastVisit.woreda}
+                      <View style={styles.siteStrip}>
+                        <View style={styles.rowBetween}>
+                          <Text style={[styles.siteTitle, { flex: 1 }]} numberOfLines={1}>
+                            Last: {emp.lastVisit.siteName}
                           </Text>
+                          <VisitStatusBadge status={emp.lastVisit.status} />
                         </View>
-                        <View style={{ width: '100%' }}>
-                          <Text style={styles.metaKey}>
-                            Last status: {emp.lastVisit.status} ·{' '}
+                        <View style={styles.metaInlineRow}>
+                          <MaterialIcons name="place" size={14} color={colors.onSurfaceVariant} />
+                          <Text style={styles.metaInlineText} numberOfLines={1}>
+                            Woreda {emp.lastVisit.woreda} ·{' '}
                             {formatAddisAbabaDateTime(
                               emp.lastVisit.finishedAt ?? emp.lastVisit.startedAt,
                             )}
@@ -299,7 +323,9 @@ export function LiveMonitoringScreen({
                         </View>
                       </View>
                     ) : (
-                      <Text style={styles.noVisitText}>No site visits recorded yet.</Text>
+                      <View style={styles.siteStrip}>
+                        <Text style={styles.noVisitText}>No site visits recorded yet</Text>
+                      </View>
                     )}
                   </Pressable>
 
@@ -309,6 +335,8 @@ export function LiveMonitoringScreen({
                         <Button
                           label="Force-Close"
                           variant="warning"
+                          icon="gavel"
+                          compact
                           style={styles.actionBtn}
                           onPress={() => openAction(emp.activeVisit!, 'force-close')}
                         />
@@ -317,6 +345,8 @@ export function LiveMonitoringScreen({
                         <Button
                           label="Cancel"
                           variant="destructive"
+                          icon="close"
+                          compact
                           style={styles.actionBtn}
                           onPress={() => openAction(emp.activeVisit!, 'cancel')}
                         />
@@ -325,6 +355,8 @@ export function LiveMonitoringScreen({
                         <Button
                           label="Edit Time"
                           variant="secondary"
+                          icon="schedule"
+                          compact
                           style={styles.actionBtn}
                           onPress={() => openAction(emp.activeVisit!, 'correct-time')}
                         />
@@ -343,36 +375,52 @@ export function LiveMonitoringScreen({
           <StateNotice kind="empty" message="No site visits match the selected filter." />
         ) : (
           visitItems.map((visit) => (
-            <Card key={visit.id} style={{ gap: spacing.sm }}>
-              <Pressable onPress={() => navigation.navigate('VisitDetail', { visitId: visit.id })}>
+            <Card
+              key={visit.id}
+              accentBorder={visit.status === 'in_progress'}
+              style={{ gap: spacing.sm }}
+            >
+              <Pressable
+                onPress={() => navigation.navigate('VisitDetail', { visitId: visit.id })}
+                style={{ gap: spacing.sm }}
+              >
                 <View style={styles.rowBetween}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.empName}>{visit.employeeName}</Text>
-                    <Text style={styles.siteTitle}>{visit.siteName}</Text>
+                  <View style={styles.personRow}>
+                    <Avatar
+                      name={visit.employeeName}
+                      size="sm"
+                      variant={visit.status === 'in_progress' ? 'accent' : 'soft'}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.empName} numberOfLines={1}>
+                        {visit.employeeName}
+                      </Text>
+                      <Text style={styles.siteTitle} numberOfLines={1}>
+                        {visit.siteName}
+                      </Text>
+                    </View>
                   </View>
                   <VisitStatusBadge status={visit.status} />
                 </View>
 
-                <View style={styles.metaGrid}>
-                  <View style={styles.metaCol}>
-                    <Text style={styles.metaKey}>Permit</Text>
-                    <Text style={styles.metaMono}>{visit.permitNumber}</Text>
-                  </View>
-                  <View style={styles.metaCol}>
-                    <Text style={styles.metaKey}>Location</Text>
-                    <Text style={styles.metaVal}>
-                      {visit.subCity}, Woreda {visit.woreda}
-                    </Text>
-                  </View>
-                  <View style={styles.metaCol}>
-                    <Text style={styles.metaKey}>Start (Eth. Time)</Text>
-                    <Text style={styles.metaMono}>{formatAddisAbabaTime(visit.startedAt)}</Text>
-                  </View>
-                  <View style={styles.metaCol}>
-                    <Text style={styles.metaKey}>Elapsed</Text>
+                <View style={styles.siteStrip}>
+                  <View style={styles.rowBetween}>
+                    <View style={styles.metaInlineRow}>
+                      <MaterialIcons name="confirmation-number" size={14} color={colors.secondary} />
+                      <Text style={styles.metaMono}>{visit.permitNumber}</Text>
+                    </View>
                     <Text style={[styles.metaMono, { color: colors.accent }]}>
                       {formatDuration(visit.startedAt, visit.finishedAt)}
                     </Text>
+                  </View>
+                  <View style={styles.rowBetween}>
+                    <View style={styles.metaInlineRow}>
+                      <MaterialIcons name="place" size={14} color={colors.onSurfaceVariant} />
+                      <Text style={styles.metaInlineText}>
+                        {visit.subCity}, Woreda {visit.woreda}
+                      </Text>
+                    </View>
+                    <Text style={styles.metaInlineText}>{formatAddisAbabaTime(visit.startedAt)}</Text>
                   </View>
                 </View>
               </Pressable>
@@ -383,6 +431,8 @@ export function LiveMonitoringScreen({
                     <Button
                       label="Force-Close"
                       variant="warning"
+                      icon="gavel"
+                      compact
                       style={styles.actionBtn}
                       onPress={() => openAction(visit, 'force-close')}
                     />
@@ -391,6 +441,8 @@ export function LiveMonitoringScreen({
                     <Button
                       label="Cancel"
                       variant="destructive"
+                      icon="close"
+                      compact
                       style={styles.actionBtn}
                       onPress={() => openAction(visit, 'cancel')}
                     />
@@ -399,6 +451,8 @@ export function LiveMonitoringScreen({
                     <Button
                       label="Edit Time"
                       variant="secondary"
+                      icon="schedule"
+                      compact
                       style={styles.actionBtn}
                       onPress={() => openAction(visit, 'correct-time')}
                     />
@@ -437,12 +491,14 @@ export function LiveMonitoringScreen({
           <>
             <TextField
               label="Started At (ISO-8601 UTC / Offset)"
+              icon="schedule"
               value={startedAtInput}
               onChangeText={setStartedAtInput}
               placeholder="2026-12-02T05:42:00.000Z"
             />
             <TextField
               label="Finished At (ISO-8601 UTC / Offset, blank if active)"
+              icon="schedule"
               value={finishedAtInput}
               onChangeText={setFinishedAtInput}
               placeholder="2026-12-02T07:10:00.000Z"
@@ -465,41 +521,46 @@ export function LiveMonitoringScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  header: {
-    backgroundColor: colors.surfaceLowest,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.outlineVariant,
-    padding: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  title: { fontSize: 18, fontWeight: '700', color: colors.onSurface },
-  subtitle: { fontSize: 12, color: colors.onSurfaceVariant },
   filters: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.sm },
   chips: { gap: spacing.xs, paddingBottom: 4 },
-  list: { padding: spacing.md, gap: spacing.sm },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 },
+  list: { padding: spacing.md, gap: spacing.sm, paddingBottom: spacing.xl },
+  summaryStrip: { flexDirection: 'row', gap: spacing.sm },
+  summaryTile: { flex: 1, alignItems: 'center', paddingVertical: 12, gap: 2 },
+  summaryNum: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: colors.onSurface,
+    fontVariant: ['tabular-nums'],
+  },
+  summaryLabel: { fontSize: 12, fontWeight: '600', color: colors.onSurfaceVariant },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  personRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
   empHeading: { fontSize: 15, fontWeight: '700', color: colors.onSurface },
-  contactSub: { fontSize: 11, color: colors.onSurfaceVariant },
-  noVisitText: { fontSize: 12, color: colors.onSurfaceVariant, marginTop: 4 },
+  contactSub: { fontSize: 12, color: colors.onSurfaceVariant },
   empName: { fontSize: 12, fontWeight: '700', color: colors.secondary },
-  siteTitle: { fontSize: 15, fontWeight: '700', color: colors.onSurface },
-  metaGrid: {
-    marginTop: spacing.sm,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  siteTitle: { fontSize: 14, fontWeight: '700', color: colors.onSurface },
+  siteStrip: {
     backgroundColor: colors.surfaceLow,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
     borderRadius: radii.default,
-    padding: spacing.sm,
-    gap: spacing.sm,
+    padding: 10,
+    gap: 5,
   },
-  metaCol: { width: '46%' },
-  metaKey: { fontSize: 11, color: colors.onSurfaceVariant },
-  metaVal: { fontSize: 12, color: colors.onSurface },
-  metaMono: { fontSize: 12, fontWeight: '600', color: colors.onSurface },
+  siteStripActive: {
+    backgroundColor: '#F0FDF9',
+    borderColor: '#A7F3D0',
+  },
+  elapsedPill: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.accent,
+    fontVariant: ['tabular-nums'],
+  },
+  metaInlineRow: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
+  metaInlineText: { fontSize: 12, color: colors.onSurfaceVariant, flexShrink: 1 },
+  metaMono: { fontSize: 12, fontWeight: '600', color: colors.onSurface, fontVariant: ['tabular-nums'] },
+  noVisitText: { fontSize: 12, color: colors.onSurfaceVariant },
   actionRow: {
     flexDirection: 'row',
     gap: spacing.xs,
@@ -507,5 +568,5 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.outlineVariant,
   },
-  actionBtn: { flex: 1, paddingHorizontal: 8 },
+  actionBtn: { flex: 1, paddingHorizontal: 6 },
 });

@@ -8,11 +8,19 @@ import {
   type PermissionKey,
 } from '@repo/shared-types';
 import { ApiClientError } from '@repo/api-client';
-import { Badge, Button, Card, NoticeBanner, StateNotice, TextField } from '../components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  IconBox,
+  NoticeBanner,
+  StateNotice,
+  TextField,
+} from '../components/ui';
 import { apiClient } from '../lib/api';
 import type { RootStackParamList } from '../navigation/types';
 import { hasPermission, useAuthStore } from '../store/authStore';
-import { colors, spacing } from '../theme/tokens';
+import { colors, radii, spacing } from '../theme/tokens';
 
 export function RoleDetailScreen({
   route,
@@ -126,19 +134,36 @@ export function RoleDetailScreen({
         />
       ) : null}
 
-      <Card style={{ gap: spacing.md }}>
+      <Card tone="primary" style={{ gap: spacing.md }}>
         <View style={styles.rowBetween}>
-          <Text style={styles.cardTitle}>{role.name}</Text>
-          <Badge label={role.isActive ? 'Active' : 'Disabled'} variant={role.isActive ? 'success' : 'error'} />
+          <View style={styles.titleRow}>
+            <IconBox
+              icon={role.isSystem ? 'shield' : 'badge'}
+              tone={role.isSystem ? 'warning' : 'primary'}
+              size="md"
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.cardTitle}>{role.name}</Text>
+              <Text style={styles.subText}>{selectedCodes.length} permissions enabled</Text>
+            </View>
+          </View>
+          <Badge
+            label={isActive ? 'Active' : 'Disabled'}
+            variant={isActive ? 'success' : 'error'}
+            dot={isActive}
+          />
         </View>
+
         <TextField
           label="Role Name"
+          icon="badge"
           editable={canEditRole && !role.isSystem}
           value={name}
           onChangeText={setName}
         />
         <TextField
           label="Description"
+          icon="notes"
           editable={canEditRole}
           multiline
           value={description}
@@ -147,33 +172,48 @@ export function RoleDetailScreen({
         {!role.isSystem && canEditRole ? (
           <View style={styles.switchRow}>
             <Text style={styles.switchLabel}>Role Enabled</Text>
-            <Switch value={isActive} onValueChange={setIsActive} />
+            <Switch
+              value={isActive}
+              onValueChange={setIsActive}
+              trackColor={{ false: colors.outlineVariant, true: colors.secondary }}
+              thumbColor="#FFFFFF"
+            />
           </View>
         ) : null}
       </Card>
 
-      {groupedCatalog.map(([category, perms]) => (
-        <Card key={category} style={{ gap: spacing.sm }}>
-          <Text style={styles.categoryTitle}>{category}</Text>
-          {perms.map((perm) => {
-            const enabled = selectedCodes.includes(perm.code);
-            const lockedProtected = role.isSystem && Boolean(perm.protectedForSuperAdmin);
-            return (
-              <View key={perm.code} style={styles.permRow}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.permCode}>{perm.code}</Text>
-                  <Text style={styles.permDesc}>{perm.description}</Text>
+      {groupedCatalog.map(([category, perms]) => {
+        const grantedInCat = perms.filter((p) => selectedCodes.includes(p.code)).length;
+        return (
+          <Card key={category} style={{ gap: spacing.sm }}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.categoryTitle}>{category}</Text>
+              <Badge label={`${grantedInCat} / ${perms.length}`} variant="primary" />
+            </View>
+            {perms.map((perm) => {
+              const enabled = selectedCodes.includes(perm.code);
+              const lockedProtected = role.isSystem && Boolean(perm.protectedForSuperAdmin);
+              return (
+                <View key={perm.code} style={styles.permRow}>
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <View style={styles.codePill}>
+                      <Text style={styles.permCode}>{perm.code}</Text>
+                    </View>
+                    <Text style={styles.permDesc}>{perm.description}</Text>
+                  </View>
+                  <Switch
+                    disabled={!canManagePerms || lockedProtected}
+                    value={enabled}
+                    onValueChange={() => togglePerm(perm.code)}
+                    trackColor={{ false: colors.outlineVariant, true: colors.secondary }}
+                    thumbColor="#FFFFFF"
+                  />
                 </View>
-                <Switch
-                  disabled={!canManagePerms || lockedProtected}
-                  value={enabled}
-                  onValueChange={() => togglePerm(perm.code)}
-                />
-              </View>
-            );
-          })}
-        </Card>
-      ))}
+              );
+            })}
+          </Card>
+        );
+      })}
 
       {feedback ? (
         <NoticeBanner
@@ -184,7 +224,7 @@ export function RoleDetailScreen({
       ) : null}
 
       {(canEditRole || canManagePerms) ? (
-        <Button label="Save Role & Permissions" loading={saving} onPress={handleSave} />
+        <Button label="Save Role & Permissions" icon="save" loading={saving} onPress={handleSave} />
       ) : null}
     </ScrollView>
   );
@@ -193,9 +233,18 @@ export function RoleDetailScreen({
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   body: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  cardTitle: { fontSize: 18, fontWeight: '700', color: colors.onSurface },
-  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+  cardTitle: { fontSize: 17, fontWeight: '700', color: colors.onSurface },
+  subText: { fontSize: 12, color: colors.onSurfaceVariant },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.surfaceContainer,
+  },
   switchLabel: { fontSize: 14, fontWeight: '600', color: colors.onSurface },
   categoryTitle: { fontSize: 15, fontWeight: '700', color: colors.primary },
   permRow: {
@@ -203,10 +252,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
-    paddingTop: spacing.xs,
+    paddingTop: spacing.sm,
     borderTopWidth: 1,
-    borderTopColor: colors.outlineVariant,
+    borderTopColor: colors.surfaceContainer,
   },
-  permCode: { fontSize: 13, fontWeight: '700', color: colors.onSurface },
+  codePill: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.surfaceLow,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    borderRadius: radii.sm,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+  },
+  permCode: { fontSize: 12, fontWeight: '700', color: colors.primary },
   permDesc: { fontSize: 12, color: colors.onSurfaceVariant },
 });

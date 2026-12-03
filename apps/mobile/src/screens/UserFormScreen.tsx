@@ -3,10 +3,12 @@ import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-nat
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { PERMISSION_KEYS } from '@repo/shared-types';
+import { APP_NAME, PERMISSION_KEYS } from '@repo/shared-types';
 import { createUserSchema, updateUserSchema } from '@repo/validation';
 import { ApiClientError } from '@repo/api-client';
 import {
+  Avatar,
+  Badge,
   Button,
   Card,
   ModalDialog,
@@ -136,9 +138,29 @@ export function UserFormScreen({
   return (
     <View style={styles.root}>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        {mode === 'edit' && userQuery.data ? (
+          <Card tone="primary" style={styles.userBanner}>
+            <Avatar name={fullName || userQuery.data.fullName} size="md" variant="primary" />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.bannerName}>{userQuery.data.fullName}</Text>
+              <Text style={styles.bannerMeta}>
+                {[userQuery.data.email, userQuery.data.phoneE164].filter(Boolean).join(' · ')}
+              </Text>
+            </View>
+            <Badge
+              label={active ? 'Active' : 'Disabled'}
+              variant={active ? 'success' : 'error'}
+              dot={active}
+            />
+          </Card>
+        ) : null}
+
         <Card style={{ gap: spacing.md }}>
+          <Text style={styles.sectionLabel}>Account Identity</Text>
+
           <TextField
             label="Full name"
+            icon="person-outline"
             required
             placeholder="e.g. Rahel Girma"
             value={fullName}
@@ -146,6 +168,7 @@ export function UserFormScreen({
           />
           <TextField
             label="Organization email"
+            icon="mail-outline"
             autoCapitalize="none"
             keyboardType="email-address"
             placeholder="rahel.girma@aacpa.gov.et"
@@ -154,6 +177,7 @@ export function UserFormScreen({
           />
           <TextField
             label="Phone number (+251 or local 09...)"
+            icon="phone"
             keyboardType="phone-pad"
             placeholder="+251 91 234 5678"
             value={phone}
@@ -168,39 +192,50 @@ export function UserFormScreen({
                   Deactivating immediately revokes active mobile sessions.
                 </Text>
               </View>
-              <Switch value={active} onValueChange={setActive} />
+              <Switch
+                value={active}
+                onValueChange={setActive}
+                trackColor={{ false: colors.outlineVariant, true: colors.secondary }}
+                thumbColor="#FFFFFF"
+              />
             </View>
           ) : null}
+        </Card>
 
-          <View style={{ gap: spacing.xs }}>
-            <Text style={styles.sectionLabel}>Assigned Roles (Multi-Role)</Text>
-            {roles.map((role) => {
-              const checked = selectedRoleIds.includes(role.id);
-              return (
-                <Pressable
-                  key={role.id}
-                  disabled={mode === 'edit' && !canAssignRoles}
-                  onPress={() => toggleRole(role.id)}
-                  style={[styles.roleOption, checked ? styles.roleOptionChecked : null]}
-                >
-                  <MaterialIcons
-                    name={checked ? 'check-box' : 'check-box-outline-blank'}
-                    size={22}
-                    color={checked ? colors.primary : colors.outline}
-                  />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.roleName}>{role.name}</Text>
-                    <Text style={styles.roleDesc}>{role.description}</Text>
-                  </View>
-                </Pressable>
-              );
-            })}
+        <Card style={{ gap: spacing.sm }}>
+          <View style={styles.roleHeaderRow}>
+            <Text style={styles.sectionLabel}>Assigned Roles</Text>
+            <Badge label={`${selectedRoleIds.length} selected`} variant="primary" />
           </View>
+          {roles.map((role) => {
+            const checked = selectedRoleIds.includes(role.id);
+            return (
+              <Pressable
+                key={role.id}
+                disabled={mode === 'edit' && !canAssignRoles}
+                onPress={() => toggleRole(role.id)}
+                style={[styles.roleOption, checked ? styles.roleOptionChecked : null]}
+              >
+                <MaterialIcons
+                  name={checked ? 'check-circle' : 'radio-button-unchecked'}
+                  size={22}
+                  color={checked ? colors.primary : colors.outline}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.roleName}>{role.name}</Text>
+                  <Text style={styles.roleDesc}>{role.description}</Text>
+                </View>
+              </Pressable>
+            );
+          })}
 
-          {errorMsg ? <Text style={styles.errText}>{errorMsg}</Text> : null}
+          {errorMsg ? (
+            <NoticeBanner variant="error" icon="error-outline" message={errorMsg} />
+          ) : null}
 
           <Button
-            label={mode === 'create' ? 'Create Account & Issue Temp Password' : 'Save User Changes'}
+            label={mode === 'create' ? 'Create Account & Issue Password' : 'Save User Changes'}
+            icon={mode === 'create' ? 'person-add' : 'save'}
             loading={saving}
             onPress={handleSave}
           />
@@ -236,6 +271,7 @@ export function UserFormScreen({
         footer={
           <Button
             label="Done"
+            icon="check"
             onPress={() => {
               setTempPasswordModal(null);
               navigation.goBack();
@@ -246,7 +282,7 @@ export function UserFormScreen({
         <NoticeBanner
           variant="warning"
           icon="security"
-          message="The user must change this temporary password before accessing EthioSiteTrack."
+          message={`The user must change this temporary password before accessing ${APP_NAME}.`}
         />
         <View style={styles.tempBox}>
           <Text style={styles.tempLabel}>Temporary Password</Text>
@@ -261,17 +297,23 @@ export function UserFormScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  body: { padding: spacing.md, gap: spacing.md },
+  body: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
+  userBanner: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  bannerName: { fontSize: 16, fontWeight: '700', color: colors.onSurface },
+  bannerMeta: { fontSize: 12, color: colors.onSurfaceVariant },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
-    paddingVertical: spacing.xs,
+    paddingTop: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.surfaceContainer,
   },
   switchLabel: { fontSize: 14, fontWeight: '600', color: colors.onSurface },
   switchSub: { fontSize: 12, color: colors.onSurfaceVariant },
-  sectionLabel: { fontSize: 13, fontWeight: '700', color: colors.onSurface },
+  sectionLabel: { fontSize: 14, fontWeight: '700', color: colors.primary },
+  roleHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   roleOption: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -279,8 +321,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.outlineVariant,
     borderRadius: radii.default,
-    padding: spacing.sm,
-    backgroundColor: colors.surfaceLowest,
+    padding: 12,
+    backgroundColor: colors.surfaceLow,
   },
   roleOptionChecked: {
     borderColor: colors.primary,
@@ -288,16 +330,15 @@ const styles = StyleSheet.create({
   },
   roleName: { fontSize: 14, fontWeight: '700', color: colors.onSurface },
   roleDesc: { fontSize: 12, color: colors.onSurfaceVariant },
-  errText: { fontSize: 13, color: colors.error },
   tempBox: {
-    backgroundColor: colors.surfaceLow,
+    backgroundColor: colors.primaryContainer,
     borderWidth: 1,
-    borderColor: colors.outlineVariant,
+    borderColor: '#C7D2FE',
     borderRadius: radii.default,
     padding: spacing.md,
     alignItems: 'center',
     gap: 4,
   },
-  tempLabel: { fontSize: 11, fontWeight: '600', color: colors.onSurfaceVariant },
-  tempValue: { fontSize: 20, fontWeight: '700', color: colors.primary, letterSpacing: 1 },
+  tempLabel: { fontSize: 11, fontWeight: '700', color: colors.secondary, textTransform: 'uppercase' },
+  tempValue: { fontSize: 22, fontWeight: '700', color: colors.primary, letterSpacing: 1.5 },
 });

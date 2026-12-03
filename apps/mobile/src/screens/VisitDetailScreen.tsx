@@ -3,10 +3,18 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 import { formatAddisAbabaDateTime, formatDuration } from '@repo/validation';
-import { Card, NoticeBanner, StateNotice, VisitStatusBadge } from '../components/ui';
+import {
+  Avatar,
+  Badge,
+  Card,
+  InfoRow,
+  NoticeBanner,
+  StateNotice,
+  VisitStatusBadge,
+} from '../components/ui';
 import { apiClient } from '../lib/api';
 import type { RootStackParamList } from '../navigation/types';
-import { colors, spacing } from '../theme/tokens';
+import { colors, radii, spacing } from '../theme/tokens';
 
 export function VisitDetailScreen({
   route,
@@ -46,57 +54,80 @@ export function VisitDetailScreen({
 
   return (
     <ScrollView style={styles.root} contentContainerStyle={styles.body}>
-      <Card style={{ gap: spacing.sm }}>
+      <Card tone={visit.status === 'in_progress' ? 'accent' : 'primary'} style={{ gap: spacing.sm }}>
         <View style={styles.rowBetween}>
-          <Text style={[styles.title, { flex: 1 }]}>{visit.siteName}</Text>
+          <View style={styles.personRow}>
+            <Avatar
+              name={visit.employeeName}
+              size="md"
+              variant={visit.status === 'in_progress' ? 'accent' : 'primary'}
+            />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.empLabel}>{visit.employeeName}</Text>
+              <Text style={styles.title}>{visit.siteName}</Text>
+            </View>
+          </View>
           <VisitStatusBadge status={visit.status} />
         </View>
-        <Text style={styles.subtitle}>Employee: {visit.employeeName}</Text>
-        <View style={styles.kvRow}>
-          <Text style={styles.k}>Permit Number</Text>
-          <Text style={styles.v}>{visit.permitNumber}</Text>
+
+        <View style={styles.pillRow}>
+          <Badge label={visit.permitNumber} variant="primary" />
+          <Badge
+            label={formatDuration(visit.startedAt, visit.finishedAt)}
+            variant={visit.status === 'completed' ? 'success' : 'neutral'}
+          />
         </View>
-        <View style={styles.kvRow}>
-          <Text style={styles.k}>Address</Text>
-          <Text style={styles.v}>{visit.siteAddress}</Text>
-        </View>
-        <View style={styles.kvRow}>
-          <Text style={styles.k}>Sub-city / Woreda</Text>
-          <Text style={styles.v}>
-            {visit.subCity}, Woreda {visit.woreda}
-          </Text>
-        </View>
-        <View style={styles.kvRow}>
-          <Text style={styles.k}>Purpose</Text>
-          <Text style={styles.v}>{visit.purpose}</Text>
-        </View>
-        <View style={styles.kvRow}>
-          <Text style={styles.k}>Started (Eth. Time)</Text>
-          <Text style={styles.v}>{formatAddisAbabaDateTime(visit.startedAt)}</Text>
-        </View>
-        <View style={styles.kvRow}>
-          <Text style={styles.k}>Finished (Eth. Time)</Text>
-          <Text style={styles.v}>
-            {visit.finishedAt ? formatAddisAbabaDateTime(visit.finishedAt) : 'Not finished'}
-          </Text>
-        </View>
-        <View style={styles.kvRow}>
-          <Text style={styles.k}>Duration</Text>
-          <Text style={styles.v}>{formatDuration(visit.startedAt, visit.finishedAt)}</Text>
-        </View>
-        {visit.notes ? (
-          <View style={styles.block}>
-            <Text style={styles.k}>Notes</Text>
-            <Text style={styles.blockText}>{visit.notes}</Text>
-          </View>
-        ) : null}
-        {visit.completionNotes ? (
-          <View style={styles.block}>
-            <Text style={styles.k}>Completion Notes</Text>
-            <Text style={styles.blockText}>{visit.completionNotes}</Text>
-          </View>
-        ) : null}
       </Card>
+
+      <Card style={{ gap: 2 }}>
+        <Text style={styles.sectionTitle}>Location &amp; Inspection Timeline</Text>
+        <InfoRow label="Permit Number" value={visit.permitNumber} icon="confirmation-number" mono />
+        <InfoRow label="Address" value={visit.siteAddress} icon="place" />
+        <InfoRow
+          label="Sub-city / Woreda"
+          value={`${visit.subCity}, Woreda ${visit.woreda}`}
+          icon="location-city"
+        />
+        <InfoRow label="Purpose" value={visit.purpose} icon="assignment" />
+        <InfoRow
+          label="Started (Eth. Time)"
+          value={formatAddisAbabaDateTime(visit.startedAt)}
+          icon="login"
+          mono
+        />
+        <InfoRow
+          label="Finished (Eth. Time)"
+          value={visit.finishedAt ? formatAddisAbabaDateTime(visit.finishedAt) : 'Not finished'}
+          icon="logout"
+          mono
+        />
+        <InfoRow
+          label="Total Duration"
+          value={formatDuration(visit.startedAt, visit.finishedAt)}
+          icon="timer"
+          mono
+          valueColor={colors.primary}
+          hideDivider
+        />
+      </Card>
+
+      {visit.notes || visit.completionNotes ? (
+        <Card style={{ gap: spacing.sm }}>
+          <Text style={styles.sectionTitle}>Field Notes</Text>
+          {visit.notes ? (
+            <View style={styles.noteBox}>
+              <Text style={styles.noteLabel}>Inspection Scope Notes</Text>
+              <Text style={styles.blockText}>{visit.notes}</Text>
+            </View>
+          ) : null}
+          {visit.completionNotes ? (
+            <View style={[styles.noteBox, { borderColor: '#A7F3D0', backgroundColor: '#F0FDF9' }]}>
+              <Text style={[styles.noteLabel, { color: colors.accent }]}>Completion Summary</Text>
+              <Text style={styles.blockText}>{visit.completionNotes}</Text>
+            </View>
+          ) : null}
+        </Card>
+      ) : null}
 
       {visit.forceCloseReason ? (
         <NoticeBanner
@@ -132,20 +163,26 @@ export function VisitDetailScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  body: { padding: spacing.md, gap: spacing.md },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  body: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
+  rowBetween: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
+  personRow: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+  empLabel: { fontSize: 12, fontWeight: '700', color: colors.secondary },
   title: { fontSize: 18, fontWeight: '700', color: colors.onSurface },
-  subtitle: { fontSize: 13, color: colors.secondary, fontWeight: '600' },
-  kvRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    paddingVertical: 4,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.surfaceContainer,
+  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, paddingTop: 2 },
+  sectionTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.primary,
+    marginBottom: 4,
   },
-  k: { fontSize: 12, color: colors.onSurfaceVariant },
-  v: { fontSize: 13, color: colors.onSurface, flex: 1, textAlign: 'right', fontWeight: '500' },
-  block: { paddingTop: spacing.xs, gap: 4 },
+  noteBox: {
+    backgroundColor: colors.surfaceLow,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    borderRadius: radii.default,
+    padding: spacing.sm,
+    gap: 4,
+  },
+  noteLabel: { fontSize: 11, fontWeight: '700', color: colors.onSurfaceVariant, textTransform: 'uppercase' },
   blockText: { fontSize: 13, color: colors.onSurface, lineHeight: 19 },
 });

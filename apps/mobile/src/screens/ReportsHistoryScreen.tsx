@@ -1,16 +1,20 @@
 import React, { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { DEFAULT_SUB_CITY, PERMISSION_KEYS, type VisitStatus } from '@repo/shared-types';
 import { formatAddisAbabaDateTime, formatDuration } from '@repo/validation';
 import {
+  Avatar,
   Button,
   Card,
   Chip,
+  ModalDialog,
   NoticeBanner,
+  PagerBar,
   SafeTopHeader,
+  SearchBar,
   StateNotice,
-  TextField,
   VisitStatusBadge,
 } from '../components/ui';
 import {
@@ -19,7 +23,7 @@ import {
   downloadVisitExportToDevice,
 } from '../lib/api';
 import { hasPermission, useAuthStore } from '../store/authStore';
-import { colors, spacing } from '../theme/tokens';
+import { colors, radii, spacing } from '../theme/tokens';
 
 export function ReportsHistoryScreen({
   navigation,
@@ -33,6 +37,7 @@ export function ReportsHistoryScreen({
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<VisitStatus | undefined>(undefined);
   const [page, setPage] = useState(1);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [exportFeedback, setExportFeedback] = useState<{
     kind: 'success' | 'error';
@@ -52,42 +57,34 @@ export function ReportsHistoryScreen({
     queryFn: () => (canReadAll ? apiClient.visits.listAll(filters) : apiClient.visits.my(filters)),
   });
 
-  async function handleDownload(format: 'csv' | 'pdf') {
+  async function runExport(mode: 'download' | 'share', format: 'csv' | 'pdf') {
     setExportFeedback(null);
-    setBusyAction(`download-${format}`);
+    setBusyAction(`${mode}-${format}`);
     try {
-      const saved = await downloadVisitExportToDevice(format, {
-        search: filters.search,
-        status: filters.status,
-        subCity: DEFAULT_SUB_CITY,
-      });
-      setExportFeedback({
-        kind: 'success',
-        text: `Downloaded ${saved.fileName} to your selected device folder.`,
-      });
+      if (mode === 'download') {
+        const saved = await downloadVisitExportToDevice(format, {
+          search: filters.search,
+          status: filters.status,
+          subCity: DEFAULT_SUB_CITY,
+        });
+        setExportModalOpen(false);
+        setExportFeedback({
+          kind: 'success',
+          text: `Downloaded ${saved.fileName} to your device.`,
+        });
+      } else {
+        setExportModalOpen(false);
+        await downloadAndShareVisitExport(format, {
+          search: filters.search,
+          status: filters.status,
+          subCity: DEFAULT_SUB_CITY,
+        });
+      }
     } catch (error) {
+      setExportModalOpen(false);
       setExportFeedback({
         kind: 'error',
-        text: error instanceof Error ? error.message : 'Download failed.',
-      });
-    } finally {
-      setBusyAction(null);
-    }
-  }
-
-  async function handleShare(format: 'csv' | 'pdf') {
-    setExportFeedback(null);
-    setBusyAction(`share-${format}`);
-    try {
-      await downloadAndShareVisitExport(format, {
-        search: filters.search,
-        status: filters.status,
-        subCity: DEFAULT_SUB_CITY,
-      });
-    } catch (error) {
-      setExportFeedback({
-        kind: 'error',
-        text: error instanceof Error ? error.message : 'Share failed.',
+        text: error instanceof Error ? error.message : 'Export failed.',
       });
     } finally {
       setBusyAction(null);
@@ -99,29 +96,37 @@ export function ReportsHistoryScreen({
 
   return (
     <View style={styles.root}>
-      <SafeTopHeader>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.title}>Report History &amp; Exports</Text>
-          <Text style={styles.subtitle}>
-            {query.data?.total ?? 0} reports · {DEFAULT_SUB_CITY} · Ethiopian Calendar &amp; Time
-          </Text>
-        </View>
-      </SafeTopHeader>
+      <SafeTopHeader
+        title="Report History"
+        subtitle={`${query.data?.total ?? 0} reports · ${DEFAULT_SUB_CITY} Sub-City`}
+        icon="summarize"
+        tone="secondary"
+        rightElement={
+          canExport ? (
+            <Button
+              label="Export"
+              icon="download"
+              compact
+              onPress={() => setExportModalOpen(true)}
+            />
+          ) : undefined
+        }
+      />
 
       <View style={styles.filterSection}>
-        <TextField
-          icon="search"
-          placeholder="Search employee, permit, woreda, or site..."
+        <SearchBar
           value={search}
           onChangeText={(v) => {
             setSearch(v);
             setPage(1);
           }}
+          placeholder="Search employee, permit, woreda, or site..."
         />
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           <Chip
             label="All Status"
+            icon="list-alt"
             selected={!status}
             onPress={() => {
               setStatus(undefined);
@@ -130,6 +135,7 @@ export function ReportsHistoryScreen({
           />
           <Chip
             label="Completed"
+            icon="check-circle-outline"
             selected={status === 'completed'}
             onPress={() => {
               setStatus('completed');
@@ -138,6 +144,7 @@ export function ReportsHistoryScreen({
           />
           <Chip
             label="In Progress"
+            icon="timelapse"
             selected={status === 'in_progress'}
             onPress={() => {
               setStatus('in_progress');
@@ -146,6 +153,7 @@ export function ReportsHistoryScreen({
           />
           <Chip
             label="Cancelled"
+            icon="cancel"
             selected={status === 'cancelled'}
             onPress={() => {
               setStatus('cancelled');
@@ -153,46 +161,6 @@ export function ReportsHistoryScreen({
             }}
           />
         </ScrollView>
-
-        {canExport ? (
-          <View style={{ gap: spacing.xs, paddingTop: 4 }}>
-            <View style={styles.exportRow}>
-              <Button
-                label="Download PDF"
-                icon="download"
-                loading={busyAction === 'download-pdf'}
-                style={{ flex: 1 }}
-                onPress={() => void handleDownload('pdf')}
-              />
-              <Button
-                label="Download CSV"
-                variant="secondary"
-                icon="download"
-                loading={busyAction === 'download-csv'}
-                style={{ flex: 1 }}
-                onPress={() => void handleDownload('csv')}
-              />
-            </View>
-            <View style={styles.exportRow}>
-              <Button
-                label="Share PDF"
-                variant="secondary"
-                icon="share"
-                loading={busyAction === 'share-pdf'}
-                style={{ flex: 1 }}
-                onPress={() => void handleShare('pdf')}
-              />
-              <Button
-                label="Share CSV"
-                variant="secondary"
-                icon="share"
-                loading={busyAction === 'share-csv'}
-                style={{ flex: 1 }}
-                onPress={() => void handleShare('csv')}
-              />
-            </View>
-          </View>
-        ) : null}
 
         {exportFeedback ? (
           <NoticeBanner
@@ -222,71 +190,124 @@ export function ReportsHistoryScreen({
                 key={visit.id}
                 onPress={() => navigation.navigate('VisitDetail', { visitId: visit.id })}
               >
-                <Card style={{ gap: 4 }}>
+                <Card
+                  accentBorder={visit.status === 'in_progress'}
+                  style={{ gap: spacing.sm }}
+                >
                   <View style={styles.rowBetween}>
-                    <Text style={[styles.cardTitle, { flex: 1 }]} numberOfLines={1}>
-                      {visit.siteName}
-                    </Text>
+                    <View style={styles.personRow}>
+                      <Avatar
+                        name={visit.employeeName}
+                        size="sm"
+                        variant={visit.status === 'in_progress' ? 'accent' : 'soft'}
+                      />
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.cardTitle} numberOfLines={1}>
+                          {visit.siteName}
+                        </Text>
+                        <Text style={styles.empText} numberOfLines={1}>
+                          {visit.employeeName}
+                        </Text>
+                      </View>
+                    </View>
                     <VisitStatusBadge status={visit.status} />
                   </View>
-                  <Text style={styles.empText}>
-                    {visit.employeeName} · {visit.permitNumber}
-                  </Text>
-                  <Text style={styles.metaText}>
-                    {visit.subCity}, Woreda {visit.woreda} · {formatAddisAbabaDateTime(visit.startedAt)} ·{' '}
-                    {formatDuration(visit.startedAt, visit.finishedAt)}
-                  </Text>
+
+                  <View style={styles.metaStrip}>
+                    <View style={styles.metaItem}>
+                      <MaterialIcons name="confirmation-number" size={14} color={colors.secondary} />
+                      <Text style={styles.metaMono}>{visit.permitNumber}</Text>
+                    </View>
+                    <View style={styles.metaItem}>
+                      <MaterialIcons name="place" size={14} color={colors.onSurfaceVariant} />
+                      <Text style={styles.metaText}>Woreda {visit.woreda}</Text>
+                    </View>
+                  </View>
+
+                  <View style={styles.rowBetween}>
+                    <View style={styles.metaItem}>
+                      <MaterialIcons name="calendar-today" size={13} color={colors.onSurfaceVariant} />
+                      <Text style={styles.metaText}>
+                        {formatAddisAbabaDateTime(visit.startedAt)} ·{' '}
+                        {formatDuration(visit.startedAt, visit.finishedAt)}
+                      </Text>
+                    </View>
+                    <MaterialIcons name="chevron-right" size={18} color={colors.outline} />
+                  </View>
                 </Card>
               </Pressable>
             ))}
 
-            <View style={styles.pagerRow}>
-              <Button
-                label="Previous"
-                variant="secondary"
-                disabled={page <= 1}
-                onPress={() => setPage((p) => Math.max(1, p - 1))}
-              />
-              <Text style={styles.pageIndicator}>
-                Page {page} of {totalPages}
-              </Text>
-              <Button
-                label="Next"
-                variant="secondary"
-                disabled={page >= totalPages}
-                onPress={() => setPage((p) => p + 1)}
-              />
-            </View>
+            <PagerBar
+              page={page}
+              totalPages={totalPages}
+              onPrev={() => setPage((p) => Math.max(1, p - 1))}
+              onNext={() => setPage((p) => p + 1)}
+            />
           </>
         )}
       </ScrollView>
+
+      <ModalDialog
+        visible={exportModalOpen}
+        title="Export Filtered Reports"
+        subtitle={`${query.data?.total ?? 0} matching records · Ethiopian Calendar & Time`}
+        onClose={() => setExportModalOpen(false)}
+      >
+        <Button
+          label="Download PDF (Table Report)"
+          icon="download"
+          loading={busyAction === 'download-pdf'}
+          onPress={() => void runExport('download', 'pdf')}
+        />
+        <Button
+          label="Download CSV (Spreadsheet)"
+          variant="secondary"
+          icon="table-view"
+          loading={busyAction === 'download-csv'}
+          onPress={() => void runExport('download', 'csv')}
+        />
+        <Button
+          label="Share PDF"
+          variant="secondary"
+          icon="share"
+          loading={busyAction === 'share-pdf'}
+          onPress={() => void runExport('share', 'pdf')}
+        />
+        <Button
+          label="Share CSV"
+          variant="secondary"
+          icon="share"
+          loading={busyAction === 'share-csv'}
+          onPress={() => void runExport('share', 'csv')}
+        />
+      </ModalDialog>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  header: {
-    backgroundColor: colors.surfaceLowest,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.outlineVariant,
-    padding: spacing.md,
-  },
-  title: { fontSize: 18, fontWeight: '700', color: colors.onSurface },
-  subtitle: { fontSize: 12, color: colors.onSurfaceVariant },
-  filterSection: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.xs },
+  filterSection: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.sm },
   chips: { gap: spacing.xs, paddingVertical: 2 },
-  exportRow: { flexDirection: 'row', gap: spacing.sm },
-  list: { padding: spacing.md, gap: spacing.sm },
+  list: { padding: spacing.md, gap: spacing.sm, paddingBottom: spacing.xl },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  personRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
   cardTitle: { fontSize: 15, fontWeight: '700', color: colors.onSurface },
   empText: { fontSize: 12, fontWeight: '600', color: colors.secondary },
-  metaText: { fontSize: 12, color: colors.onSurfaceVariant },
-  pagerRow: {
+  metaStrip: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: spacing.sm,
+    backgroundColor: colors.surfaceLow,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    borderRadius: radii.default,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    gap: 8,
   },
-  pageIndicator: { fontSize: 13, fontWeight: '600', color: colors.onSurfaceVariant },
+  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  metaMono: { fontSize: 12, fontWeight: '600', color: colors.onSurface, fontVariant: ['tabular-nums'] },
+  metaText: { fontSize: 12, color: colors.onSurfaceVariant, fontVariant: ['tabular-nums'] },
 });
