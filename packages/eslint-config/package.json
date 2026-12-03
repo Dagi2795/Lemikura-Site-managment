@@ -1,0 +1,20 @@
+{
+  "name": "@repo/eslint-config",
+  "version": "0.1.0",
+  "private": true,
+  "exports": {
+    "./base": "./base.js",
+    "./nestjs": "./nestjs.js",
+    "./react-native": "./react-native.js"
+  },
+  "files": [
+    "base.js",
+    "nestjs.js",
+    "react-native.js"
+  ],
+  "dependencies": {
+    "@eslint/js": "^9.18.0",
+    "eslint-config-prettier": "^10.0.1",
+    "typescript-eslint": "^8.20.0"
+  }
+}

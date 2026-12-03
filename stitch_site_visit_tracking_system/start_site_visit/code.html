@@ -1,0 +1,257 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Start Site Visit — EthioSiteTrack</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0F294A',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#EBF1FF',
+        'on-primary-container': '#0F294A',
+        'secondary': '#1D5B9E',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#D4E3FF',
+        'on-secondary-container': '#00315E',
+        'accent': '#0D7A72',
+        'on-accent': '#FFFFFF',
+        'accent-container': '#D5F5F1',
+        'on-accent-container': '#003733',
+        'background': '#F5F7FA',
+        'on-background': '#181C22',
+        'surface': '#F5F7FA',
+        'surface-dim': '#E3E5EA',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F8FAFC',
+        'surface-container': '#F1F4F9',
+        'surface-container-high': '#E6E9F0',
+        'surface-container-highest': '#DCE0E8',
+        'on-surface': '#181C22',
+        'on-surface-variant': '#44474E',
+        'outline': '#74777F',
+        'outline-variant': '#D0D5DD',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FEE2E2',
+        'on-error-container': '#7F1D1D',
+        'inverse-surface': '#1B1B1E',
+        'inverse-on-surface': '#F2F0F3',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Albert Sans"', 'sans-serif'],
+        'headline': ['"Albert Sans"', 'sans-serif'],
+        'title': ['"Albert Sans"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@600;700&amp;family=Commissioner:wght@400;500;600&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] flex flex-col max-w-[390px] mx-auto bg-background" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Task Flow Header -->
+    <header class="sticky top-0 z-20 bg-surface-container-lowest border-b border-outline-variant px-gutter-md py-gutter-md flex items-center gap-gutter-sm">
+      <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Back to dashboard" class="inline-flex items-center justify-center w-[40px] h-[40px] rounded text-on-surface hover:bg-surface-container">
+        <span class="material-symbols-outlined text-[22px]">arrow_back</span>
+      </button>
+      <div class="flex flex-col">
+        <h1 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Start Site Visit</h1>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Manual site details · Africa/Addis_Ababa</span>
+      </div>
+    </header>
+
+    <main class="flex-1 px-gutter-md py-gutter-md flex flex-col gap-gutter-md">
+      <!-- Manual Entry Notice -->
+      <div class="rounded-md bg-primary-container border border-outline-variant p-gutter-md flex items-start gap-gutter-sm">
+        <span class="material-symbols-outlined text-title-lg text-primary shrink-0" aria-hidden="true">edit_note</span>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-primary-container text-pretty">Enter the site address manually from the permit record. GPS and background location tracking are disabled.</p>
+      </div>
+
+      <!-- Form Card -->
+      <form id="start-visit-form" class="bg-surface-container-lowest rounded-md border border-outline-variant p-gutter-md flex flex-col gap-gutter-md" novalidate>
+        <label class="flex flex-col gap-gutter-xs w-full">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Building permit number <span class="text-error">*</span></span>
+          <input id="permit-no" type="text" required placeholder="e.g. AA-BL-2026-04182" class="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-mono text-mono-md placeholder:text-outline focus:border-secondary focus:ring-2 focus:ring-secondary-container focus:outline-none">
+          <span class="error-msg hidden font-body text-body-sm text-error">Building permit number is required.</span>
+        </label>
+
+        <label class="flex flex-col gap-gutter-xs w-full">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Site / project name <span class="text-error">*</span></span>
+          <input id="site-name" type="text" required placeholder="e.g. Bole Medhanialem Commercial Annex" class="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-body text-body-md placeholder:text-outline focus:border-secondary focus:ring-2 focus:ring-secondary-container focus:outline-none">
+          <span class="error-msg hidden font-body text-body-sm text-error">Site or project name is required.</span>
+        </label>
+
+        <label class="flex flex-col gap-gutter-xs w-full">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Site address <span class="text-error">*</span></span>
+          <input id="site-address" type="text" required placeholder="e.g. Cameroon St, Near Medhanialem Cathedral" class="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-body text-body-md placeholder:text-outline focus:border-secondary focus:ring-2 focus:ring-secondary-container focus:outline-none">
+          <span class="error-msg hidden font-body text-body-sm text-error">Site address is required.</span>
+        </label>
+
+        <div class="grid grid-cols-2 gap-gutter-sm">
+          <label class="flex flex-col gap-gutter-xs w-full">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Sub-city <span class="text-error">*</span></span>
+            <select id="sub-city" required class="w-full min-h-[44px] px-gutter-sm py-gutter-sm rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-body text-body-md focus:border-secondary focus:ring-2 focus:ring-secondary-container focus:outline-none">
+              <option value>Select</option>
+              <option value="Addis Ketema">Addis Ketema</option>
+              <option value="Akaky Kaliti">Akaky Kaliti</option>
+              <option value="Arada">Arada</option>
+              <option value="Bole" selected>Bole</option>
+              <option value="Gullele">Gullele</option>
+              <option value="Kirkos">Kirkos</option>
+              <option value="Kolfe Keranio">Kolfe Keranio</option>
+              <option value="Lemi Kura">Lemi Kura</option>
+              <option value="Lideta">Lideta</option>
+              <option value="Nifas Silk-Lafto">Nifas Silk-Lafto</option>
+              <option value="Yeka">Yeka</option>
+            </select>
+            <span class="error-msg hidden font-body text-body-sm text-error">Select a sub-city.</span>
+          </label>
+
+          <label class="flex flex-col gap-gutter-xs w-full">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Woreda <span class="text-error">*</span></span>
+            <input id="woreda" type="text" required placeholder="e.g. 03" class="w-full min-h-[44px] px-gutter-md py-gutter-sm rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-mono text-mono-md placeholder:text-outline focus:border-secondary focus:ring-2 focus:ring-secondary-container focus:outline-none">
+            <span class="error-msg hidden font-body text-body-sm text-error">Woreda is required.</span>
+          </label>
+        </div>
+
+        <label class="flex flex-col gap-gutter-xs w-full">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Visit notes <span class="text-on-surface-variant font-normal">(optional)</span></span>
+          <textarea id="visit-notes" rows="3" placeholder="Inspection scope, structural phase, or site contact..." class="w-full px-gutter-md py-gutter-sm rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-body text-body-md placeholder:text-outline focus:border-secondary focus:ring-2 focus:ring-secondary-container focus:outline-none"></textarea>
+        </label>
+
+        <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm min-h-12 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-secondary transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">play_arrow</span>
+          <span data-design-text-token="label-lg">Review &amp; Start Visit</span>
+        </button>
+      </form>
+    </main>
+  </div>
+
+  <!-- Confirmation Dialog -->
+  <dialog id="confirm-start-dialog" data-component-id="modal-standard" data-component-type="modal" data-component-variant="standard" aria-labelledby="confirm-start-title" class="rounded-md border border-outline-variant bg-surface-container-lowest p-0 max-w-[358px] w-full shadow-xl backdrop:bg-primary/40">
+    <header class="flex items-start justify-between gap-gutter-sm p-gutter-md border-b border-outline-variant">
+      <div class="flex flex-col gap-gutter-xs">
+        <h2 id="confirm-start-title" data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Confirm Site Visit Start</h2>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Start time will be recorded automatically in EAT.</p>
+      </div>
+      <button id="close-confirm" type="button" aria-label="Close dialog" class="p-gutter-xs rounded text-on-surface-variant hover:bg-surface-container">
+        <span class="material-symbols-outlined text-[20px]">close</span>
+      </button>
+    </header>
+    <div class="p-gutter-md flex flex-col gap-gutter-sm text-body-md">
+      <div class="bg-surface-container-low rounded p-gutter-sm border border-outline-variant flex flex-col gap-gutter-xs">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Permit &amp; Site</span>
+        <span id="summary-permit" class="font-mono text-mono-md text-on-surface"></span>
+        <span id="summary-site" class="font-title text-title-md text-on-surface"></span>
+        <span id="summary-loc" class="font-body text-body-sm text-on-surface-variant"></span>
+      </div>
+    </div>
+    <footer class="flex items-center justify-end gap-gutter-sm px-gutter-md py-gutter-md bg-surface-container-low border-t border-outline-variant">
+      <button id="cancel-confirm" type="button" class="min-h-[40px] px-gutter-md rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-lg">Edit</button>
+      <button id="final-start" type="button" class="min-h-[40px] px-gutter-md rounded bg-accent text-on-accent font-label text-label-lg">Confirm Start</button>
+    </footer>
+  </dialog>
+
+  <script>
+    const form = document.getElementById('start-visit-form');
+    const dialog = document.getElementById('confirm-start-dialog');
+    const requiredIds = ['permit-no', 'site-name', 'site-address', 'sub-city', 'woreda'];
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      let valid = true;
+      requiredIds.forEach((id) => {
+        const el = document.getElementById(id);
+        const err = el.parentElement.querySelector('.error-msg');
+        if (!el.value.trim()) {
+          err.classList.remove('hidden');
+          el.classList.add('border-error');
+          valid = false;
+        } else {
+          err.classList.add('hidden');
+          el.classList.remove('border-error');
+        }
+      });
+      if (valid) {
+        document.getElementById('summary-permit').textContent = document.getElementById('permit-no').value.trim();
+        document.getElementById('summary-site').textContent = document.getElementById('site-name').value.trim();
+        document.getElementById('summary-loc').textContent = `${document.getElementById('sub-city').value}, Woreda ${document.getElementById('woreda').value.trim()}`;
+        dialog.showModal();
+      }
+    });
+
+    document.getElementById('close-confirm').addEventListener('click', () => dialog.close());
+    document.getElementById('cancel-confirm').addEventListener('click', () => dialog.close());
+    document.getElementById('final-start').addEventListener('click', () => dialog.close());
+  </script>
+
+
+</body></html>

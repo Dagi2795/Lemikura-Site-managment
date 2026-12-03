@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "Lemikura Site Tracker",
+    "slug": "lemikura-site-tracker",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "et.gov.lemikurasitetracker.mobile"
+    },
+    "android": {
+      "package": "et.gov.lemikurasitetracker.mobile",
+      "blockedPermissions": [
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION"
+      ]
+    }
+  }
+}
+

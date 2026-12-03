@@ -1,0 +1,239 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Employee Login — EthioSiteTrack</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0F294A',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#EBF1FF',
+        'on-primary-container': '#0F294A',
+        'secondary': '#1D5B9E',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#D4E3FF',
+        'on-secondary-container': '#00315E',
+        'accent': '#0D7A72',
+        'on-accent': '#FFFFFF',
+        'accent-container': '#D5F5F1',
+        'on-accent-container': '#003733',
+        'background': '#F5F7FA',
+        'on-background': '#181C22',
+        'surface': '#F5F7FA',
+        'surface-dim': '#E3E5EA',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F8FAFC',
+        'surface-container': '#F1F4F9',
+        'surface-container-high': '#E6E9F0',
+        'surface-container-highest': '#DCE0E8',
+        'on-surface': '#181C22',
+        'on-surface-variant': '#44474E',
+        'outline': '#74777F',
+        'outline-variant': '#D0D5DD',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FEE2E2',
+        'on-error-container': '#7F1D1D',
+        'inverse-surface': '#1B1B1E',
+        'inverse-on-surface': '#F2F0F3',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Albert Sans"', 'sans-serif'],
+        'headline': ['"Albert Sans"', 'sans-serif'],
+        'title': ['"Albert Sans"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@600;700&amp;family=Commissioner:wght@400;500;600&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] flex flex-col justify-between px-gutter-md py-gutter-xl max-w-sm mx-auto" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <main class="flex flex-col gap-gutter-lg my-auto">
+      <!-- Brand Header -->
+      <header class="flex flex-col gap-gutter-sm">
+        <div class="w-12 h-12 rounded-md bg-primary text-on-primary flex items-center justify-center">
+          <span class="material-symbols-outlined text-headline-lg" aria-hidden="true">domain_verification</span>
+        </div>
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 data-design-text-token="display-lg-mobile" class="font-display text-display-lg-mobile text-on-surface text-balance">EthioSiteTrack</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant text-pretty">Sign in with your organization email or phone number to record site visits.</p>
+        </div>
+      </header>
+
+      <!-- Auth Card -->
+      <section class="bg-surface-container-lowest rounded-md border border-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+        <form id="login-form" class="flex flex-col gap-gutter-md" novalidate>
+          <!-- Identifier Field -->
+          <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-gutter-xs w-full">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Email or phone number</span>
+            <div class="relative flex items-center">
+              <span aria-hidden="true" class="material-symbols-outlined text-title-lg text-outline absolute left-3 pointer-events-none">person</span>
+              <input id="identifier" type="text" autocomplete="username" placeholder="dawit.tadesse@aacpa.gov.et or +251 9..." class="w-full min-h-11 pl-11 pr-gutter-md py-gutter-sm rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-body text-body-md placeholder:text-outline focus:border-secondary focus:ring-2 focus:ring-secondary-container focus-visible:outline-none">
+            </div>
+            <span id="identifier-error" role="alert" data-design-text-token="body-sm" class="hidden font-body text-body-sm text-error flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-body-lg" aria-hidden="true">error</span>
+              Enter your registered email or phone number.
+            </span>
+          </label>
+
+          <!-- Password Field -->
+          <label data-component-id="input-field-password" data-component-type="input-field" data-component-variant="password" class="flex flex-col gap-gutter-xs w-full">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Password</span>
+            <div class="relative flex items-center">
+              <span aria-hidden="true" class="material-symbols-outlined text-title-lg text-outline absolute left-3 pointer-events-none">lock</span>
+              <input id="password" type="password" autocomplete="current-password" placeholder="Enter your password" class="w-full min-h-11 pl-11 pr-11 py-gutter-sm rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-body text-body-md placeholder:text-outline focus:border-secondary focus:ring-2 focus:ring-secondary-container focus-visible:outline-none">
+              <button id="toggle-password" type="button" aria-label="Show password" class="absolute right-1 p-gutter-sm text-on-surface-variant hover:text-on-surface rounded">
+                <span id="toggle-password-icon" class="material-symbols-outlined text-title-lg">visibility</span>
+              </button>
+            </div>
+            <span id="password-error" role="alert" data-design-text-token="body-sm" class="hidden font-body text-body-sm text-error flex items-center gap-gutter-xs">
+              <span class="material-symbols-outlined text-body-lg" aria-hidden="true">error</span>
+              Enter your password to continue.
+            </span>
+          </label>
+
+          <!-- Submit Button -->
+          <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="submit" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm min-h-12 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary active:opacity-90 transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">Sign In</span>
+          </button>
+        </form>
+
+        <!-- Forgot Password Trigger -->
+        <div class="pt-gutter-xs border-t border-outline-variant flex items-center justify-between">
+          <button id="forgot-btn" type="button" class="font-label text-label-md text-secondary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-secondary rounded">
+            <span data-design-text-token="label-md">Forgot password?</span>
+          </button>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">EAT (UTC+3)</span>
+        </div>
+
+        <!-- Admin-Managed Reset Guidance -->
+        <div id="forgot-guidance" class="rounded bg-surface-container p-gutter-md border border-outline-variant flex items-start gap-gutter-sm">
+          <span class="material-symbols-outlined text-title-lg text-secondary shrink-0" aria-hidden="true">admin_panel_settings</span>
+          <div class="flex flex-col gap-gutter-xs">
+            <p data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Administrator-Managed Access</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant text-pretty">Password resets and new accounts are handled by your system administrator. Contact ICT Operations at <span class="font-mono text-mono-sm text-on-surface">+251 11 551 0204</span>.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="pt-gutter-lg text-center">
+      <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Addis Ababa Construction &amp; Site Permit Authority</p>
+    </footer>
+  </div>
+
+  <script>
+    const pwdInput = document.getElementById('password');
+    const toggleBtn = document.getElementById('toggle-password');
+    const toggleIcon = document.getElementById('toggle-password-icon');
+    toggleBtn.addEventListener('click', () => {
+      const isHidden = pwdInput.type === 'password';
+      pwdInput.type = isHidden ? 'text' : 'password';
+      toggleIcon.textContent = isHidden ? 'visibility_off' : 'visibility';
+      toggleBtn.setAttribute('aria-label', isHidden ? 'Hide password' : 'Show password');
+    });
+
+    const form = document.getElementById('login-form');
+    const idInput = document.getElementById('identifier');
+    const idErr = document.getElementById('identifier-error');
+    const pwdErr = document.getElementById('password-error');
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      let valid = true;
+      if (!idInput.value.trim()) {
+        idErr.classList.remove('hidden');
+        idInput.setAttribute('aria-invalid', 'true');
+        valid = false;
+      } else {
+        idErr.classList.add('hidden');
+        idInput.removeAttribute('aria-invalid');
+      }
+      if (!pwdInput.value.trim()) {
+        pwdErr.classList.remove('hidden');
+        pwdInput.setAttribute('aria-invalid', 'true');
+        valid = false;
+      } else {
+        pwdErr.classList.add('hidden');
+        pwdInput.removeAttribute('aria-invalid');
+      }
+    });
+
+    document.getElementById('forgot-btn').addEventListener('click', () => {
+      const guidance = document.getElementById('forgot-guidance');
+      guidance.classList.toggle('ring-2');
+      guidance.classList.toggle('ring-secondary-container');
+    });
+  </script>
+
+
+</body></html>

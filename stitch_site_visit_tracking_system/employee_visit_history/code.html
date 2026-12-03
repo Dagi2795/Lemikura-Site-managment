@@ -1,0 +1,202 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Employee Visit History — EthioSiteTrack</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0F294A',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#EBF1FF',
+        'on-primary-container': '#0F294A',
+        'secondary': '#1D5B9E',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#D4E3FF',
+        'on-secondary-container': '#00315E',
+        'accent': '#0D7A72',
+        'on-accent': '#FFFFFF',
+        'accent-container': '#D5F5F1',
+        'on-accent-container': '#003733',
+        'background': '#F5F7FA',
+        'on-background': '#181C22',
+        'surface': '#F5F7FA',
+        'surface-dim': '#E3E5EA',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F8FAFC',
+        'surface-container': '#F1F4F9',
+        'surface-container-high': '#E6E9F0',
+        'surface-container-highest': '#DCE0E8',
+        'on-surface': '#181C22',
+        'on-surface-variant': '#44474E',
+        'outline': '#74777F',
+        'outline-variant': '#D0D5DD',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FEE2E2',
+        'on-error-container': '#7F1D1D',
+        'inverse-surface': '#1B1B1E',
+        'inverse-on-surface': '#F2F0F3',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Albert Sans"', 'sans-serif'],
+        'headline': ['"Albert Sans"', 'sans-serif'],
+        'title': ['"Albert Sans"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@600;700&amp;family=Commissioner:wght@400;500;600&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] flex flex-col max-w-sm mx-auto bg-background pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Header -->
+    <header class="sticky top-0 z-20 bg-surface-container-lowest border-b border-outline-variant px-gutter-md py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex flex-col">
+        <h1 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">My Visits</h1>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">16 total records · EAT (UTC+3)</span>
+      </div>
+      <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-surface-container text-on-surface-variant font-label text-label-sm">Dec 2026</span>
+    </header>
+
+    <main class="flex-1 px-gutter-md py-gutter-md flex flex-col gap-gutter-md">
+      <!-- Search & Filter Chips -->
+      <section class="flex flex-col gap-gutter-sm">
+        <div class="relative flex items-center">
+          <span aria-hidden="true" class="material-symbols-outlined text-title-lg text-outline absolute left-3 pointer-events-none">search</span>
+          <input type="search" placeholder="Search site name or permit number..." class="w-full min-h-11 pl-11 pr-gutter-md py-gutter-sm rounded-md border border-outline-variant bg-surface-container-lowest text-body-md placeholder:text-outline focus:border-secondary focus:ring-2 focus:ring-secondary-container focus-visible:outline-none">
+        </div>
+        <div class="flex items-center gap-gutter-xs overflow-x-auto pb-1">
+          <button type="button" class="px-gutter-md py-gutter-xs rounded-full bg-primary text-on-primary font-label text-label-sm whitespace-nowrap">All</button>
+          <button type="button" class="px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label text-label-sm whitespace-nowrap">In Progress</button>
+          <button type="button" class="px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label text-label-sm whitespace-nowrap">Completed</button>
+          <button type="button" class="px-gutter-md py-gutter-xs rounded-full bg-surface-container-lowest border border-outline-variant text-on-surface-variant font-label text-label-sm whitespace-nowrap">Cancelled</button>
+        </div>
+      </section>
+
+      <!-- Visit Cards -->
+      <section class="flex flex-col gap-gutter-sm">
+        <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface-container-lowest rounded-md border-2 border-accent p-gutter-md flex flex-col gap-gutter-xs">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Bole Medhanialem Annex</h2>
+            <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-accent-container text-on-accent-container font-label text-label-sm shrink-0">In Progress</span>
+          </header>
+          <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">AA-BL-2026-04182 · Bole, Woreda 03</p>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">Dec 02, 2026 · Started 08:42 EAT</p>
+        </article>
+
+        <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface-container-lowest rounded-md border border-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Yeka Abado Block B4</h2>
+            <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0">Completed</span>
+          </header>
+          <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">AA-YK-2026-03910 · Yeka, Woreda 12</p>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">Dec 01, 2026 · 09:10–10:35 EAT (1h 25m)</p>
+        </article>
+
+        <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface-container-lowest rounded-md border border-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Kirkos Meskel Tower</h2>
+            <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0">Completed</span>
+          </header>
+          <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">AA-KR-2026-04025 · Kirkos, Woreda 07</p>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">Nov 29, 2026 · 13:00–15:10 EAT (2h 10m)</p>
+        </article>
+
+        <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface-container-lowest rounded-md border border-outline-variant p-gutter-md flex flex-col gap-gutter-xs">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Lideta Clinic</h2>
+            <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-error-container text-on-error-container font-label text-label-sm shrink-0">Cancelled</span>
+          </header>
+          <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant">AA-LD-2026-03874 · Lideta, Woreda 05</p>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">Nov 27, 2026 · Reason: Site access locked</p>
+        </article>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation (verbatim shell parity) -->
+    <nav aria-label="Employee Mobile Navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-sm z-30 bg-surface-container-lowest border-t border-outline-variant px-gutter-md py-gutter-sm grid grid-cols-3 gap-gutter-xs">
+      <a href="#" class="flex flex-col items-center justify-center gap-1 py-gutter-xs rounded text-on-surface-variant hover:text-primary">
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">home</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Home</span>
+      </a>
+      <a href="#" aria-current="page" class="flex flex-col items-center justify-center gap-1 py-gutter-xs rounded text-primary">
+        <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">history</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">My Visits</span>
+      </a>
+      <a href="#" class="flex flex-col items-center justify-center gap-1 py-gutter-xs rounded text-on-surface-variant hover:text-primary">
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">person</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Profile</span>
+      </a>
+    </nav>
+  </div>
+
+
+</body></html>

@@ -1,0 +1,165 @@
+import React, { useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { PERMISSION_KEYS } from '@repo/shared-types';
+import { createRoleSchema } from '@repo/validation';
+import { ApiClientError } from '@repo/api-client';
+import {
+  Badge,
+  Button,
+  Card,
+  ModalDialog,
+  NoticeBanner,
+  StateNotice,
+  TextField,
+} from '../components/ui';
+import { apiClient } from '../lib/api';
+import { hasPermission, useAuthStore } from '../store/authStore';
+import { colors, spacing } from '../theme/tokens';
+
+export function RolesListScreen({
+  navigation,
+}: {
+  navigation: { navigate: (route: string, params?: Record<string, unknown>) => void };
+}) {
+  const actor = useAuthStore((s) => s.user);
+  const queryClient = useQueryClient();
+  const canCreate = hasPermission(actor, PERMISSION_KEYS.ROLES_CREATE);
+
+  const [createVisible, setCreateVisible] = useState(false);
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+
+  const query = useQuery({
+    queryKey: ['roles', 'list'],
+    queryFn: () => apiClient.roles.list(),
+  });
+
+  async function handleCreate() {
+    setErr(null);
+    const parsed = createRoleSchema.safeParse({ name, description, permissionCodes: [] });
+    if (!parsed.success) {
+      setErr(parsed.error.errors[0]?.message ?? 'Invalid role input.');
+      return;
+    }
+    setCreating(true);
+    try {
+      const created = await apiClient.roles.create(parsed.data);
+      setCreateVisible(false);
+      setName('');
+      setDescription('');
+      await queryClient.invalidateQueries({ queryKey: ['roles'] });
+      navigation.navigate('RoleDetail', { roleId: created.id });
+    } catch (error) {
+      setErr(error instanceof ApiClientError ? error.message : 'Failed to create role.');
+    } finally {
+      setCreating(false);
+    }
+  }
+
+  const roles = query.data ?? [];
+
+  return (
+    <View style={styles.root}>
+      {canCreate ? (
+        <View style={styles.topActions}>
+          <Button
+            label="Create Role"
+            icon="add-moderator"
+            onPress={() => {
+              setErr(null);
+              setCreateVisible(true);
+            }}
+          />
+        </View>
+      ) : null}
+
+      <ScrollView
+        contentContainerStyle={styles.list}
+        refreshControl={
+          <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
+        }
+      >
+        <NoticeBanner
+          variant="warning"
+          icon="shield"
+          message="Super Admin is a protected system role and cannot be disabled or stripped of governance permissions."
+        />
+
+        {query.isLoading ? (
+          <StateNotice kind="loading" message="Loading roles..." />
+        ) : query.isError ? (
+          <StateNotice kind="error" message="Failed to load roles." onRetry={() => void query.refetch()} />
+        ) : roles.length === 0 ? (
+          <StateNotice kind="empty" message="No roles found." />
+        ) : (
+          roles.map((role) => (
+            <Pressable
+              key={role.id}
+              onPress={() => navigation.navigate('RoleDetail', { roleId: role.id })}
+            >
+              <Card style={{ gap: 6 }}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.name}>{role.name}</Text>
+                  <View style={styles.badges}>
+                    {role.isSystem ? <Badge label="Protected" variant="warning" /> : null}
+                    <Badge
+                      label={role.isActive ? 'Active' : 'Disabled'}
+                      variant={role.isActive ? 'success' : 'error'}
+                    />
+                  </View>
+                </View>
+                <Text style={styles.desc}>{role.description}</Text>
+                <Text style={styles.meta}>
+                  {role.permissionCodes.length} permissions · {role.userCount} assigned user(s)
+                </Text>
+              </Card>
+            </Pressable>
+          ))
+        )}
+      </ScrollView>
+
+      <ModalDialog
+        visible={createVisible}
+        title="Create Custom Role"
+        onClose={() => setCreateVisible(false)}
+        footer={
+          <>
+            <Button label="Cancel" variant="secondary" onPress={() => setCreateVisible(false)} />
+            <Button label="Create" loading={creating} onPress={handleCreate} />
+          </>
+        }
+      >
+        <TextField
+          label="Role Name"
+          required
+          placeholder="e.g. Regional Supervisor"
+          value={name}
+          onChangeText={setName}
+        />
+        <TextField
+          label="Description"
+          required
+          multiline
+          placeholder="Scope of access for this role..."
+          value={description}
+          onChangeText={setDescription}
+          error={err}
+        />
+      </ModalDialog>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.background },
+  topActions: { paddingHorizontal: spacing.md, paddingTop: spacing.md },
+  list: { padding: spacing.md, gap: spacing.sm },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  name: { fontSize: 16, fontWeight: '700', color: colors.onSurface, flex: 1 },
+  badges: { flexDirection: 'row', gap: 6 },
+  desc: { fontSize: 13, color: colors.onSurfaceVariant },
+  meta: { fontSize: 12, fontWeight: '600', color: colors.secondary },
+});

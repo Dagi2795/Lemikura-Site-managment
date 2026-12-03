@@ -1,0 +1,221 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Management Hub — EthioSiteTrack</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0F294A',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#EBF1FF',
+        'on-primary-container': '#0F294A',
+        'secondary': '#1D5B9E',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#D4E3FF',
+        'on-secondary-container': '#00315E',
+        'accent': '#0D7A72',
+        'on-accent': '#FFFFFF',
+        'accent-container': '#D5F5F1',
+        'on-accent-container': '#003733',
+        'background': '#F5F7FA',
+        'on-background': '#181C22',
+        'surface': '#F5F7FA',
+        'surface-dim': '#E3E5EA',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F8FAFC',
+        'surface-container': '#F1F4F9',
+        'surface-container-high': '#E6E9F0',
+        'surface-container-highest': '#DCE0E8',
+        'on-surface': '#181C22',
+        'on-surface-variant': '#44474E',
+        'outline': '#74777F',
+        'outline-variant': '#D0D5DD',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FEE2E2',
+        'on-error-container': '#7F1D1D',
+        'inverse-surface': '#1B1B1E',
+        'inverse-on-surface': '#F2F0F3',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Albert Sans"', 'sans-serif'],
+        'headline': ['"Albert Sans"', 'sans-serif'],
+        'title': ['"Albert Sans"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@600;700&amp;family=Commissioner:wght@400;500;600&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] flex flex-col max-w-sm mx-auto bg-background pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Header -->
+    <header class="sticky top-0 z-20 bg-surface-container-lowest border-b border-outline-variant px-gutter-md py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex flex-col">
+        <h1 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Management</h1>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Permission-gated governance modules</span>
+      </div>
+      <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">Super Admin</span>
+    </header>
+
+    <main class="flex-1 px-gutter-md py-gutter-md flex flex-col gap-gutter-md">
+      <!-- Governance Modules List -->
+      <section class="flex flex-col gap-gutter-sm">
+        <a href="#" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface-container-lowest rounded-md border border-outline-variant p-gutter-md flex items-center justify-between gap-gutter-sm hover:border-secondary">
+          <div class="flex items-center gap-gutter-md">
+            <div class="w-11 h-11 rounded bg-primary-container text-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">group</span>
+            </div>
+            <div class="flex flex-col">
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">User Management</h2>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">142 users · Create, edit, assign roles, reset</span>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </a>
+
+        <a href="#" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface-container-lowest rounded-md border border-outline-variant p-gutter-md flex items-center justify-between gap-gutter-sm hover:border-secondary">
+          <div class="flex items-center gap-gutter-md">
+            <div class="w-11 h-11 rounded bg-primary-container text-primary flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">badge</span>
+            </div>
+            <div class="flex flex-col">
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Role Management</h2>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">4 default roles · Super Admin protected</span>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </a>
+
+        <a href="#" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface-container-lowest rounded-md border border-outline-variant p-gutter-md flex items-center justify-between gap-gutter-sm hover:border-secondary">
+          <div class="flex items-center gap-gutter-md">
+            <div class="w-11 h-11 rounded bg-accent-container text-accent flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">verified_user</span>
+            </div>
+            <div class="flex flex-col">
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Permission Matrix</h2>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">6 categories · Granular role toggles</span>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </a>
+
+        <a href="#" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface-container-lowest rounded-md border border-outline-variant p-gutter-md flex items-center justify-between gap-gutter-sm hover:border-secondary">
+          <div class="flex items-center gap-gutter-md">
+            <div class="w-11 h-11 rounded bg-surface-container text-on-surface-variant flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-headline-md" aria-hidden="true">receipt_long</span>
+            </div>
+            <div class="flex flex-col">
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Audit Logs</h2>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Immutable administrative action trail</span>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-on-surface-variant" aria-hidden="true">chevron_right</span>
+        </a>
+      </section>
+
+      <!-- Role Protection Notice -->
+      <section class="rounded-md bg-warning-container border border-outline-variant p-gutter-md flex items-start gap-gutter-sm">
+        <span class="material-symbols-outlined text-title-lg text-on-warning-container shrink-0" aria-hidden="true">shield_lock</span>
+        <div class="flex flex-col gap-1">
+          <h3 data-design-text-token="label-md" class="font-label text-label-md text-on-warning-container">Super Admin Role Protected</h3>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-warning-container text-pretty">System-level Super Admin permissions cannot be disabled or deleted to prevent administrative lockout.</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Admin Mobile Bottom Navigation (verbatim shell parity) -->
+    <nav aria-label="Admin Mobile Navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-sm z-30 bg-surface-container-lowest border-t border-outline-variant px-gutter-xs py-gutter-sm grid grid-cols-5 gap-1">
+      <a href="#" class="flex flex-col items-center justify-center gap-1 py-gutter-xs rounded text-on-surface-variant hover:text-primary">
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">dashboard</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Dashboard</span>
+      </a>
+      <a href="#" class="flex flex-col items-center justify-center gap-1 py-gutter-xs rounded text-on-surface-variant hover:text-primary">
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">engineering</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Site Visits</span>
+      </a>
+      <a href="#" aria-current="page" class="flex flex-col items-center justify-center gap-1 py-gutter-xs rounded text-primary">
+        <span class="material-symbols-outlined text-headline-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">admin_panel_settings</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Manage</span>
+      </a>
+      <a href="#" class="flex flex-col items-center justify-center gap-1 py-gutter-xs rounded text-on-surface-variant hover:text-primary">
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">summarize</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Reports</span>
+      </a>
+      <a href="#" class="flex flex-col items-center justify-center gap-1 py-gutter-xs rounded text-on-surface-variant hover:text-primary">
+        <span class="material-symbols-outlined text-headline-md" aria-hidden="true">person</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Profile</span>
+      </a>
+    </nav>
+  </div>
+
+
+</body></html>

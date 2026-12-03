@@ -1,0 +1,255 @@
+import React from 'react';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { MaterialIcons } from '@expo/vector-icons';
+import { PERMISSION_KEYS } from '@repo/shared-types';
+import { hasAnyPermission, hasPermission, useAuthStore } from '../store/authStore';
+import { ActiveVisitScreen } from '../screens/ActiveVisitScreen';
+import { AdminDashboardScreen } from '../screens/AdminDashboardScreen';
+import { AuditLogsScreen } from '../screens/AuditLogsScreen';
+import { EmployeeDashboardScreen } from '../screens/EmployeeDashboardScreen';
+import { ForceChangePasswordScreen } from '../screens/ForceChangePasswordScreen';
+import { LiveMonitoringScreen } from '../screens/LiveMonitoringScreen';
+import { LoginScreen } from '../screens/LoginScreen';
+import { ManagementHubScreen } from '../screens/ManagementHubScreen';
+import { MyVisitsScreen } from '../screens/MyVisitsScreen';
+import { PermissionsCatalogScreen } from '../screens/PermissionsCatalogScreen';
+import { ProfileScreen } from '../screens/ProfileScreen';
+import { ReportsHistoryScreen } from '../screens/ReportsHistoryScreen';
+import { RoleDetailScreen } from '../screens/RoleDetailScreen';
+import { RolesListScreen } from '../screens/RolesListScreen';
+import { StartSiteVisitScreen } from '../screens/StartSiteVisitScreen';
+import { UserFormScreen } from '../screens/UserFormScreen';
+import { UsersListScreen } from '../screens/UsersListScreen';
+import { VisitDetailScreen } from '../screens/VisitDetailScreen';
+import type { RootStackParamList } from './types';
+import { colors } from '../theme/tokens';
+
+const Stack = createNativeStackNavigator<RootStackParamList>();
+const Tab = createBottomTabNavigator();
+
+function EmployeeTabs() {
+  return (
+    <Tab.Navigator
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.onSurfaceVariant,
+        tabBarStyle: {
+          backgroundColor: colors.surfaceLowest,
+          borderTopColor: colors.outlineVariant,
+        },
+      }}
+    >
+      <Tab.Screen
+        name="HomeTab"
+        component={EmployeeDashboardScreen}
+        options={{
+          title: 'Home',
+          tabBarIcon: ({ color, size }) => <MaterialIcons name="home" size={size} color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="MyVisits"
+        component={MyVisitsScreen}
+        options={{
+          title: 'My Visits',
+          tabBarIcon: ({ color, size }) => <MaterialIcons name="history" size={size} color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="ProfileTab"
+        component={ProfileScreen}
+        options={{
+          title: 'Profile',
+          tabBarIcon: ({ color, size }) => <MaterialIcons name="person" size={size} color={color} />,
+        }}
+      />
+    </Tab.Navigator>
+  );
+}
+
+function AdminTabs() {
+  const user = useAuthStore((s) => s.user);
+  const canMonitor = hasPermission(user, PERMISSION_KEYS.VISITS_MONITOR);
+  const canManage = hasAnyPermission(user, [
+    PERMISSION_KEYS.USERS_READ,
+    PERMISSION_KEYS.ROLES_READ,
+    PERMISSION_KEYS.PERMISSIONS_READ,
+    PERMISSION_KEYS.AUDIT_READ,
+  ]);
+  const canReports = hasAnyPermission(user, [
+    PERMISSION_KEYS.VISITS_READ_ALL,
+    PERMISSION_KEYS.EXPORTS_CREATE,
+  ]);
+
+  return (
+    <Tab.Navigator
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.onSurfaceVariant,
+        tabBarStyle: {
+          backgroundColor: colors.surfaceLowest,
+          borderTopColor: colors.outlineVariant,
+        },
+      }}
+    >
+      <Tab.Screen
+        name="DashboardTab"
+        component={AdminDashboardScreen}
+        options={{
+          title: 'Dashboard',
+          tabBarIcon: ({ color, size }) => (
+            <MaterialIcons name="dashboard" size={size} color={color} />
+          ),
+        }}
+      />
+      {canMonitor ? (
+        <Tab.Screen
+          name="SiteVisitsTab"
+          component={LiveMonitoringScreen}
+          options={{
+            title: 'Site Visits',
+            tabBarIcon: ({ color, size }) => (
+              <MaterialIcons name="engineering" size={size} color={color} />
+            ),
+          }}
+        />
+      ) : null}
+      {canManage ? (
+        <Tab.Screen
+          name="ManageTab"
+          component={ManagementHubScreen}
+          options={{
+            title: 'Manage',
+            tabBarIcon: ({ color, size }) => (
+              <MaterialIcons name="admin-panel-settings" size={size} color={color} />
+            ),
+          }}
+        />
+      ) : null}
+      {canReports ? (
+        <Tab.Screen
+          name="ReportsTab"
+          component={ReportsHistoryScreen}
+          options={{
+            title: 'Reports',
+            tabBarIcon: ({ color, size }) => (
+              <MaterialIcons name="summarize" size={size} color={color} />
+            ),
+          }}
+        />
+      ) : null}
+      <Tab.Screen
+        name="ProfileTab"
+        component={ProfileScreen}
+        options={{
+          title: 'Profile',
+          tabBarIcon: ({ color, size }) => <MaterialIcons name="person" size={size} color={color} />,
+        }}
+      />
+    </Tab.Navigator>
+  );
+}
+
+export function AppNavigator() {
+  const user = useAuthStore((s) => s.user);
+  const isGovernanceUser = hasAnyPermission(user, [
+    PERMISSION_KEYS.VISITS_MONITOR,
+    PERMISSION_KEYS.USERS_READ,
+    PERMISSION_KEYS.ROLES_READ,
+    PERMISSION_KEYS.AUDIT_READ,
+    PERMISSION_KEYS.VISITS_READ_ALL,
+  ]);
+
+  return (
+    <NavigationContainer>
+      <Stack.Navigator
+        screenOptions={{
+          headerStyle: { backgroundColor: colors.surfaceLowest },
+          headerTintColor: colors.onSurface,
+          headerShadowVisible: false,
+        }}
+      >
+        {!user ? (
+          <Stack.Screen
+            name="Login"
+            component={LoginScreen}
+            options={{ headerShown: false }}
+          />
+        ) : user.mustChangePassword ? (
+          <Stack.Screen
+            name="ForceChangePassword"
+            component={ForceChangePasswordScreen}
+            options={{ headerShown: false }}
+          />
+        ) : (
+          <>
+            <Stack.Screen
+              name="RootTabs"
+              component={isGovernanceUser ? AdminTabs : EmployeeTabs}
+              options={{ headerShown: false }}
+            />
+            <Stack.Screen
+              name="EmployeeFieldHome"
+              component={EmployeeDashboardScreen}
+              options={{ title: 'My Field Visits' }}
+            />
+            <Stack.Screen
+              name="MyVisits"
+              component={MyVisitsScreen}
+              options={{ title: 'My Visits' }}
+            />
+            <Stack.Screen
+              name="StartSiteVisit"
+              component={StartSiteVisitScreen}
+              options={{ title: 'Start Site Visit' }}
+            />
+            <Stack.Screen
+              name="ActiveVisit"
+              component={ActiveVisitScreen}
+              options={{ title: 'Active Site Visit' }}
+            />
+            <Stack.Screen
+              name="VisitDetail"
+              component={VisitDetailScreen}
+              options={{ title: 'Site Visit Report' }}
+            />
+            <Stack.Screen
+              name="UsersList"
+              component={UsersListScreen}
+              options={{ title: 'User Management' }}
+            />
+            <Stack.Screen
+              name="UserForm"
+              component={UserFormScreen}
+              options={{ title: 'User Account' }}
+            />
+            <Stack.Screen
+              name="RolesList"
+              component={RolesListScreen}
+              options={{ title: 'Role Management' }}
+            />
+            <Stack.Screen
+              name="RoleDetail"
+              component={RoleDetailScreen}
+              options={{ title: 'Role Permissions' }}
+            />
+            <Stack.Screen
+              name="PermissionsCatalog"
+              component={PermissionsCatalogScreen}
+              options={{ title: 'Permissions Catalog' }}
+            />
+            <Stack.Screen
+              name="AuditLogs"
+              component={AuditLogsScreen}
+              options={{ title: 'Audit Logs' }}
+            />
+          </>
+        )}
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}

@@ -1,0 +1,265 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Active Visit — EthioSiteTrack</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0F294A',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#EBF1FF',
+        'on-primary-container': '#0F294A',
+        'secondary': '#1D5B9E',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#D4E3FF',
+        'on-secondary-container': '#00315E',
+        'accent': '#0D7A72',
+        'on-accent': '#FFFFFF',
+        'accent-container': '#D5F5F1',
+        'on-accent-container': '#003733',
+        'background': '#F5F7FA',
+        'on-background': '#181C22',
+        'surface': '#F5F7FA',
+        'surface-dim': '#E3E5EA',
+        'surface-bright': '#FFFFFF',
+        'surface-container-lowest': '#FFFFFF',
+        'surface-container-low': '#F8FAFC',
+        'surface-container': '#F1F4F9',
+        'surface-container-high': '#E6E9F0',
+        'surface-container-highest': '#DCE0E8',
+        'on-surface': '#181C22',
+        'on-surface-variant': '#44474E',
+        'outline': '#74777F',
+        'outline-variant': '#D0D5DD',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FEE2E2',
+        'on-error-container': '#7F1D1D',
+        'inverse-surface': '#1B1B1E',
+        'inverse-on-surface': '#F2F0F3',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Albert Sans"', 'sans-serif'],
+        'headline': ['"Albert Sans"', 'sans-serif'],
+        'title': ['"Albert Sans"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'mono-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@600;700&amp;family=Commissioner:wght@400;500;600&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] flex flex-col max-w-sm mx-auto bg-background" data-stitch-vh="min-h-[884px]===min-h-screen">
+    <!-- Top Bar -->
+    <header class="sticky top-0 z-20 bg-surface-container-lowest border-b border-outline-variant px-gutter-md py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm">
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Back to dashboard" class="inline-flex items-center justify-center w-10 h-10 rounded text-on-surface hover:bg-surface-container">
+          <span class="material-symbols-outlined text-headline-md">arrow_back</span>
+        </button>
+        <h1 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Active Site Visit</h1>
+      </div>
+      <span data-component-id="badge-active" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-accent-container text-on-accent-container font-label text-label-sm">
+        <span class="w-2 h-2 rounded-full bg-accent" aria-hidden="true"></span>
+        <span data-design-text-token="label-sm">In Progress</span>
+      </span>
+    </header>
+
+    <main class="flex-1 px-gutter-md py-gutter-md flex flex-col gap-gutter-md">
+      <!-- Live Elapsed Timer Banner -->
+      <section class="rounded-md bg-accent text-on-accent p-gutter-lg flex flex-col items-center gap-gutter-xs text-center">
+        <span data-design-text-token="label-md" class="font-label text-label-md opacity-90">Elapsed Visit Duration</span>
+        <p id="elapsed-timer" data-design-text-token="display-lg-mobile" class="font-mono text-display-lg-mobile tabular-nums tracking-tight">01:28:14</p>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm opacity-90">Started Dec 02, 2026 · 08:42 EAT</span>
+      </section>
+
+      <!-- Site Details Card -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-container-lowest rounded-md border border-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+        <header class="flex flex-col gap-gutter-xs pb-gutter-sm border-b border-outline-variant">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Site / Project Name</span>
+          <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Bole Medhanialem Annex</h2>
+        </header>
+
+        <dl class="flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <dt data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Building Permit No.</dt>
+            <dd data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface">AA-BL-2026-04182</dd>
+          </div>
+          <div class="flex items-start justify-between gap-gutter-sm">
+            <dt data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant shrink-0">Site Address</dt>
+            <dd data-design-text-token="body-md" class="font-body text-body-md text-on-surface text-right">Cameroon St, Near Medhanialem</dd>
+          </div>
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <dt data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Sub-city &amp; Woreda</dt>
+            <dd data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Bole, Woreda 03</dd>
+          </div>
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <dt data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Start Time</dt>
+            <dd data-design-text-token="mono-md" class="font-mono text-mono-md text-on-surface tabular-nums">08:42:00 EAT</dd>
+          </div>
+        </dl>
+
+        <div class="pt-gutter-sm border-t border-outline-variant flex flex-col gap-gutter-xs">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Visit Notes</span>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface text-pretty">Inspecting 4th floor slab reinforcement and formwork alignment with site engineer Berhanu.</p>
+        </div>
+      </article>
+
+      <!-- Actions -->
+      <section class="flex flex-col gap-gutter-sm pt-gutter-xs">
+        <button id="open-finish-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm min-h-12 rounded bg-primary text-on-primary font-label text-label-lg hover:bg-secondary transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">task_alt</span>
+          <span data-design-text-token="label-lg">Finish Visit</span>
+        </button>
+
+        <button id="open-cancel-btn" data-component-id="button-destructive" data-component-type="button" data-component-variant="destructive" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-sm min-h-11 rounded border border-error bg-surface-container-lowest text-error font-label text-label-lg hover:bg-error-container transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">cancel</span>
+          <span data-design-text-token="label-lg">Cancel Visit</span>
+        </button>
+      </section>
+    </main>
+  </div>
+
+  <!-- Finish Visit Confirmation Dialog -->
+  <dialog id="finish-dialog" data-component-id="modal-standard" data-component-type="modal" data-component-variant="standard" aria-labelledby="finish-title" class="rounded-md border border-outline-variant bg-surface-container-lowest p-0 max-w-sm w-full shadow-xl backdrop:bg-primary/40">
+    <header class="flex items-start justify-between p-gutter-md border-b border-outline-variant">
+      <div class="flex flex-col gap-gutter-xs">
+        <h2 id="finish-title" data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Finish Site Visit</h2>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Timestamps are system-locked and cannot be edited.</p>
+      </div>
+      <button id="close-finish" type="button" aria-label="Close dialog" class="p-gutter-xs rounded text-on-surface-variant hover:bg-surface-container">
+        <span class="material-symbols-outlined text-title-lg">close</span>
+      </button>
+    </header>
+    <div class="p-gutter-md flex flex-col gap-gutter-md">
+      <div class="bg-surface-container-low rounded p-gutter-sm border border-outline-variant flex flex-col gap-gutter-xs text-body-sm">
+        <div class="flex justify-between"><span class="text-on-surface-variant">Start Time</span><span class="font-mono text-on-surface tabular-nums">08:42 EAT</span></div>
+        <div class="flex justify-between"><span class="text-on-surface-variant">Finish Time</span><span class="font-mono text-on-surface tabular-nums">10:10 EAT</span></div>
+        <div class="flex justify-between"><span class="text-on-surface-variant">Total Duration</span><span class="font-mono text-accent tabular-nums">1h 28m</span></div>
+      </div>
+      <label class="flex flex-col gap-gutter-xs">
+        <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Completion notes <span class="text-on-surface-variant font-normal">(optional)</span></span>
+        <textarea rows="2" placeholder="Summary of findings or follow-up..." class="w-full px-gutter-sm py-gutter-sm rounded border border-outline-variant bg-surface-container-lowest text-body-md"></textarea>
+      </label>
+    </div>
+    <footer class="flex items-center justify-end gap-gutter-sm px-gutter-md py-gutter-md bg-surface-container-low border-t border-outline-variant">
+      <button id="cancel-finish" type="button" class="min-h-10 px-gutter-md rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-lg">Back</button>
+      <button id="confirm-finish" type="button" class="min-h-10 px-gutter-md rounded bg-accent text-on-accent font-label text-label-lg">Confirm Finish</button>
+    </footer>
+  </dialog>
+
+  <!-- Cancel Visit Mandatory Reason Dialog -->
+  <dialog id="cancel-dialog" role="alertdialog" data-component-id="modal-alert" data-component-type="modal" data-component-variant="alert" aria-labelledby="cancel-title" class="rounded-md border border-outline-variant bg-surface-container-lowest p-0 max-w-sm w-full shadow-xl backdrop:bg-primary/40">
+    <header class="flex items-start justify-between p-gutter-md border-b border-outline-variant">
+      <h2 id="cancel-title" data-design-text-token="title-lg" class="font-title text-title-lg text-error">Cancel Active Visit</h2>
+      <button id="close-cancel" type="button" aria-label="Close dialog" class="p-gutter-xs rounded text-on-surface-variant hover:bg-surface-container">
+        <span class="material-symbols-outlined text-title-lg">close</span>
+      </button>
+    </header>
+    <div class="p-gutter-md flex flex-col gap-gutter-sm">
+      <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Cancelled visit records remain in the system for audit purposes.</p>
+      <label class="flex flex-col gap-gutter-xs">
+        <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Reason for cancellation <span class="text-error">*</span></span>
+        <textarea id="cancel-reason" rows="3" placeholder="e.g. Site closed / access denied by contractor" class="w-full px-gutter-sm py-gutter-sm rounded border border-outline-variant bg-surface-container-lowest text-body-md"></textarea>
+        <span id="cancel-reason-err" class="hidden font-body text-body-sm text-error">A reason is required to cancel this visit.</span>
+      </label>
+    </div>
+    <footer class="flex items-center justify-end gap-gutter-sm px-gutter-md py-gutter-md bg-surface-container-low border-t border-outline-variant">
+      <button id="keep-visit" type="button" class="min-h-10 px-gutter-md rounded border border-outline-variant bg-surface-container-lowest text-on-surface font-label text-label-lg">Keep Active</button>
+      <button id="confirm-cancel" type="button" class="min-h-10 px-gutter-md rounded bg-error text-on-error font-label text-label-lg">Confirm Cancel</button>
+    </footer>
+  </dialog>
+
+  <script>
+    const finishDialog = document.getElementById('finish-dialog');
+    const cancelDialog = document.getElementById('cancel-dialog');
+
+    document.getElementById('open-finish-btn').addEventListener('click', () => finishDialog.showModal());
+    document.getElementById('close-finish').addEventListener('click', () => finishDialog.close());
+    document.getElementById('cancel-finish').addEventListener('click', () => finishDialog.close());
+    document.getElementById('confirm-finish').addEventListener('click', () => finishDialog.close());
+
+    document.getElementById('open-cancel-btn').addEventListener('click', () => cancelDialog.showModal());
+    document.getElementById('close-cancel').addEventListener('click', () => cancelDialog.close());
+    document.getElementById('keep-visit').addEventListener('click', () => cancelDialog.close());
+    document.getElementById('confirm-cancel').addEventListener('click', () => {
+      const reason = document.getElementById('cancel-reason');
+      const err = document.getElementById('cancel-reason-err');
+      if (!reason.value.trim()) {
+        err.classList.remove('hidden');
+        reason.classList.add('border-error');
+      } else {
+        err.classList.add('hidden');
+        cancelDialog.close();
+      }
+    });
+  </script>
+
+
+</body></html>
