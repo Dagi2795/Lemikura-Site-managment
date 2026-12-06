@@ -1,0 +1,20 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "version": 2,
+  "framework": null,
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm --filter @repo/shared-types build && pnpm --filter @repo/validation build && pnpm --filter backend prisma:generate && pnpm --filter backend prisma:migrate:deploy && pnpm --filter backend build",
+  "outputDirectory": "public",
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "{apps/backend/dist/**,packages/shared-types/dist/**,packages/validation/dist/**,node_modules/.prisma/client/**,node_modules/pdfkit/js/data/**}",
+      "maxDuration": 30
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/api/index.js"
+    }
+  ]
+}

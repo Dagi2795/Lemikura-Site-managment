@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_SUB_CITY } from '@repo/shared-types';
@@ -13,9 +13,11 @@ import {
   InfoRow,
   ModalDialog,
   NoticeBanner,
+  ResponsiveScrollBody,
   TextField,
 } from '../components/ui';
 import { apiClient } from '../lib/api';
+import { useResponsiveLayout } from '../theme/responsive';
 import { colors, radii, spacing } from '../theme/tokens';
 
 export function StartSiteVisitScreen({
@@ -24,6 +26,7 @@ export function StartSiteVisitScreen({
   navigation: { replace: (route: string, params?: Record<string, unknown>) => void; goBack: () => void };
 }) {
   const queryClient = useQueryClient();
+  const { isCompact } = useResponsiveLayout();
 
   const [permitNumber, setPermitNumber] = useState('');
   const [siteName, setSiteName] = useState('');
@@ -93,11 +96,14 @@ export function StartSiteVisitScreen({
   }
 
   return (
-    <View style={styles.root}>
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView
+      style={styles.root}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ResponsiveScrollBody form keyboardShouldPersistTaps="handled">
         <Card tone="primary" style={styles.heroCard}>
           <IconBox icon="add-location-alt" tone="primary" size="md" />
-          <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <Text style={styles.heroTitle}>{subCity} Field Inspection</Text>
             <Text style={styles.heroSub}>
               Enter site &amp; building permit details manually. GPS tracking is disabled.
@@ -137,15 +143,15 @@ export function StartSiteVisitScreen({
             error={fieldErrors.siteAddress}
           />
 
-          <View style={styles.twoCol}>
-            <View style={{ flex: 1, gap: 6 }}>
+          <View style={[styles.twoCol, isCompact ? styles.twoColStacked : null]}>
+            <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
               <Text style={styles.label}>Sub-city</Text>
               <View style={styles.lockedBox}>
                 <MaterialIcons name="lock-outline" size={16} color={colors.secondary} />
                 <Text style={styles.lockedText}>{subCity}</Text>
               </View>
             </View>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <TextField
                 label="Woreda"
                 icon="pin-drop"
@@ -187,7 +193,7 @@ export function StartSiteVisitScreen({
 
           <Button label="Review & Start Visit" icon="play-arrow" onPress={handleReview} />
         </Card>
-      </ScrollView>
+      </ResponsiveScrollBody>
 
       <ModalDialog
         visible={confirmVisible}
@@ -215,13 +221,12 @@ export function StartSiteVisitScreen({
           <InfoRow label="Purpose" value={purpose.trim()} icon="assignment" hideDivider />
         </View>
       </ModalDialog>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  body: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
   heroCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -231,6 +236,7 @@ const styles = StyleSheet.create({
   heroSub: { fontSize: 12, color: colors.onSurfaceVariant, lineHeight: 17 },
   sectionTitle: { fontSize: 15, fontWeight: '700', color: colors.primary },
   twoCol: { flexDirection: 'row', gap: spacing.sm },
+  twoColStacked: { flexDirection: 'column' },
   label: { fontSize: 13, fontWeight: '600', color: colors.onSurface },
   lockedBox: {
     minHeight: 46,

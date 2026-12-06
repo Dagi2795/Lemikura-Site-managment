@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { DEFAULT_SUB_CITY, PERMISSION_KEYS } from '@repo/shared-types';
@@ -16,6 +16,8 @@ import {
   Button,
   Card,
   IconBox,
+  ResponsiveGrid,
+  ResponsiveScrollBody,
   SafeTopHeader,
   SectionHeader,
   StateNotice,
@@ -23,6 +25,7 @@ import {
 } from '../components/ui';
 import { apiClient } from '../lib/api';
 import { hasPermission, useAuthStore } from '../store/authStore';
+import { useResponsiveLayout } from '../theme/responsive';
 import { cardShadow, colors, radii, spacing } from '../theme/tokens';
 
 export function EmployeeDashboardScreen({
@@ -32,6 +35,7 @@ export function EmployeeDashboardScreen({
 }) {
   const user = useAuthStore((s) => s.user);
   const canStart = hasPermission(user, PERMISSION_KEYS.VISITS_START);
+  const { isCompact, twoColWhenTablet, scaleSize } = useResponsiveLayout();
 
   const myVisitsQuery = useQuery({
     queryKey: ['visits', 'my', 'dashboard'],
@@ -41,7 +45,7 @@ export function EmployeeDashboardScreen({
   const visits = myVisitsQuery.data?.items ?? [];
   const activeVisit = visits.find((v) => v.status === 'in_progress') ?? null;
   const completedCount = visits.filter((v) => v.status === 'completed').length;
-  const recentVisits = visits.filter((v) => v.id !== activeVisit?.id).slice(0, 5);
+  const recentVisits = visits.filter((v) => v.id !== activeVisit?.id).slice(0, 6);
   const primaryRole = user?.roles[0]?.name ?? 'Employee';
   const greeting = getEthiopianGreeting().replace(/,$/, '');
   const todayEc = formatEthiopianDate(new Date());
@@ -51,11 +55,11 @@ export function EmployeeDashboardScreen({
       <SafeTopHeader>
         <View style={styles.headerLeft}>
           <Avatar name={user?.fullName ?? 'LK'} size="md" variant="primary" />
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.greeting} numberOfLines={1}>
               {greeting} · {todayEc}
             </Text>
-            <Text style={styles.userName} numberOfLines={1}>
+            <Text style={[styles.userName, { fontSize: scaleSize(17) }]} numberOfLines={1}>
               {user?.fullName}
             </Text>
           </View>
@@ -63,8 +67,7 @@ export function EmployeeDashboardScreen({
         <Badge label={primaryRole} variant="primary" />
       </SafeTopHeader>
 
-      <ScrollView
-        contentContainerStyle={styles.scrollBody}
+      <ResponsiveScrollBody
         refreshControl={
           <RefreshControl
             refreshing={myVisitsQuery.isRefetching}
@@ -92,14 +95,18 @@ export function EmployeeDashboardScreen({
                   </View>
                 </View>
 
-                <Text style={styles.activeTitle}>{activeVisit.siteName}</Text>
+                <Text style={[styles.activeTitle, { fontSize: scaleSize(20) }]}>
+                  {activeVisit.siteName}
+                </Text>
 
                 <View style={styles.activeMetaRow}>
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.activeMetaLabel}>Permit No.</Text>
-                    <Text style={styles.activeMetaValue}>{activeVisit.permitNumber}</Text>
+                    <Text style={styles.activeMetaValue} numberOfLines={1}>
+                      {activeVisit.permitNumber}
+                    </Text>
                   </View>
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.activeMetaLabel}>Started (Eth.)</Text>
                     <Text style={styles.activeMetaValue}>
                       {formatAddisAbabaTime(activeVisit.startedAt)}
@@ -107,9 +114,9 @@ export function EmployeeDashboardScreen({
                   </View>
                 </View>
 
-                <View style={styles.buttonRow}>
+                <View style={[styles.buttonRow, isCompact ? { flexDirection: 'column' } : null]}>
                   <Pressable
-                    style={styles.heroPrimaryBtn}
+                    style={[styles.heroPrimaryBtn, isCompact ? undefined : { flex: 1 }]}
                     onPress={() => navigation.navigate('ActiveVisit', { visitId: activeVisit.id })}
                   >
                     <MaterialIcons name="check-circle-outline" size={18} color={colors.accent} />
@@ -127,7 +134,7 @@ export function EmployeeDashboardScreen({
               <Card tone="primary" style={{ gap: spacing.sm }}>
                 <View style={styles.rowGap}>
                   <IconBox icon="add-location-alt" tone="primary" size="md" />
-                  <View style={{ flex: 1 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.sectionTitle}>Start New Site Visit</Text>
                     <Text style={styles.helperText}>
                       {DEFAULT_SUB_CITY} Sub-City · Manual permit entry
@@ -143,13 +150,13 @@ export function EmployeeDashboardScreen({
             ) : null}
 
             <View style={styles.kpiRow}>
-              <Pressable style={{ flex: 1 }} onPress={() => navigation.navigate('MyVisits')}>
+              <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => navigation.navigate('MyVisits')}>
                 <Card style={styles.kpiCard}>
                   <View style={styles.rowBetween}>
                     <IconBox icon="task-alt" tone="success" size="sm" />
                     <MaterialIcons name="chevron-right" size={18} color={colors.outline} />
                   </View>
-                  <Text style={styles.kpiNumber}>{completedCount}</Text>
+                  <Text style={[styles.kpiNumber, { fontSize: scaleSize(26) }]}>{completedCount}</Text>
                   <View>
                     <Text style={styles.kpiLabel}>Completed Visits</Text>
                     <Text style={styles.kpiSub}>View history</Text>
@@ -158,7 +165,7 @@ export function EmployeeDashboardScreen({
               </Pressable>
 
               <Pressable
-                style={{ flex: 1 }}
+                style={{ flex: 1, minWidth: 0 }}
                 onPress={() => {
                   if (activeVisit) {
                     navigation.navigate('ActiveVisit', { visitId: activeVisit.id });
@@ -175,7 +182,10 @@ export function EmployeeDashboardScreen({
                   <Text
                     style={[
                       styles.kpiStatus,
-                      { color: activeVisit ? colors.accent : colors.primary },
+                      {
+                        color: activeVisit ? colors.accent : colors.primary,
+                        fontSize: scaleSize(20),
+                      },
                     ]}
                   >
                     {activeVisit ? 'On Site' : 'Available'}
@@ -201,58 +211,62 @@ export function EmployeeDashboardScreen({
               {recentVisits.length === 0 ? (
                 <StateNotice kind="empty" message="No previous site visits recorded yet." />
               ) : (
-                recentVisits.map((visit) => (
-                  <Pressable
-                    key={visit.id}
-                    onPress={() => navigation.navigate('VisitDetail', { visitId: visit.id })}
-                  >
-                    <Card style={{ gap: spacing.xs }}>
-                      <View style={styles.rowBetween}>
-                        <View style={styles.rowGapCompact}>
-                          <IconBox
-                            icon="business"
-                            tone={visit.status === 'completed' ? 'success' : 'error'}
-                            size="sm"
-                          />
-                          <View style={{ flex: 1 }}>
-                            <Text style={styles.cardTitle} numberOfLines={1}>
-                              {visit.siteName}
-                            </Text>
-                            <Text style={styles.cardPermit}>{visit.permitNumber}</Text>
+                <ResponsiveGrid columns={twoColWhenTablet}>
+                  {recentVisits.map((visit) => (
+                    <Pressable
+                      key={visit.id}
+                      style={{ flex: 1 }}
+                      onPress={() => navigation.navigate('VisitDetail', { visitId: visit.id })}
+                    >
+                      <Card style={{ flex: 1, gap: spacing.xs }}>
+                        <View style={styles.rowBetween}>
+                          <View style={styles.rowGapCompact}>
+                            <IconBox
+                              icon="business"
+                              tone={visit.status === 'completed' ? 'success' : 'error'}
+                              size="sm"
+                            />
+                            <View style={{ flex: 1, minWidth: 0 }}>
+                              <Text style={styles.cardTitle} numberOfLines={1}>
+                                {visit.siteName}
+                              </Text>
+                              <Text style={styles.cardPermit} numberOfLines={1}>
+                                {visit.permitNumber}
+                              </Text>
+                            </View>
                           </View>
+                          <VisitStatusBadge status={visit.status} />
                         </View>
-                        <VisitStatusBadge status={visit.status} />
-                      </View>
-                      <View style={styles.rowBetween}>
-                        <Text style={styles.cardSub}>
-                          {visit.subCity}, Woreda {visit.woreda} ·{' '}
-                          {formatAddisAbabaDateTime(visit.startedAt)}
-                        </Text>
-                        <Text style={styles.durationText}>
-                          {formatDuration(visit.startedAt, visit.finishedAt)}
-                        </Text>
-                      </View>
-                    </Card>
-                  </Pressable>
-                ))
+                        <View style={styles.rowBetween}>
+                          <Text style={styles.cardSub} numberOfLines={1}>
+                            {visit.subCity}, Woreda {visit.woreda} ·{' '}
+                            {formatAddisAbabaDateTime(visit.startedAt)}
+                          </Text>
+                          <Text style={styles.durationText}>
+                            {formatDuration(visit.startedAt, visit.finishedAt)}
+                          </Text>
+                        </View>
+                      </Card>
+                    </Pressable>
+                  ))}
+                </ResponsiveGrid>
               )}
             </View>
           </>
         )}
-      </ScrollView>
+      </ResponsiveScrollBody>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 },
   greeting: { fontSize: 12, color: colors.onSurfaceVariant },
-  userName: { fontSize: 17, fontWeight: '700', color: colors.onSurface },
-  scrollBody: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
+  userName: { fontWeight: '700', color: colors.onSurface },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   rowGap: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  rowGapCompact: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+  rowGapCompact: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
   activeHero: {
     backgroundColor: colors.accent,
     borderRadius: radii.md,
@@ -271,7 +285,7 @@ const styles = StyleSheet.create({
   },
   liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#FFFFFF' },
   livePillText: { fontSize: 11, fontWeight: '700', color: '#FFFFFF' },
-  activeTitle: { fontSize: 20, fontWeight: '700', color: '#FFFFFF' },
+  activeTitle: { fontWeight: '700', color: '#FFFFFF' },
   activeMetaRow: {
     flexDirection: 'row',
     gap: spacing.sm,
@@ -283,7 +297,6 @@ const styles = StyleSheet.create({
   activeMetaValue: { fontSize: 13, fontWeight: '700', color: '#FFFFFF' },
   buttonRow: { flexDirection: 'row', gap: spacing.sm },
   heroPrimaryBtn: {
-    flex: 1,
     minHeight: 44,
     borderRadius: radii.default,
     backgroundColor: '#FFFFFF',
@@ -308,8 +321,8 @@ const styles = StyleSheet.create({
   kpiRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'stretch' },
   kpiCard: { flex: 1, gap: 10, justifyContent: 'space-between' },
   kpiLabel: { fontSize: 12, fontWeight: '600', color: colors.onSurface },
-  kpiNumber: { fontSize: 26, fontWeight: '700', color: colors.onSurface, fontVariant: ['tabular-nums'] },
-  kpiStatus: { fontSize: 20, fontWeight: '700' },
+  kpiNumber: { fontWeight: '700', color: colors.onSurface, fontVariant: ['tabular-nums'] },
+  kpiStatus: { fontWeight: '700' },
   kpiSub: { fontSize: 12, color: colors.onSurfaceVariant },
   cardTitle: { fontSize: 15, fontWeight: '700', color: colors.onSurface },
   cardPermit: { fontSize: 12, fontWeight: '600', color: colors.secondary },

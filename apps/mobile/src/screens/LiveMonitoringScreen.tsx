@@ -24,6 +24,9 @@ import {
   Chip,
   ModalDialog,
   NoticeBanner,
+  ResponsiveContainer,
+  ResponsiveGrid,
+  ResponsiveScrollBody,
   SafeTopHeader,
   SearchBar,
   StateNotice,
@@ -32,6 +35,7 @@ import {
 } from '../components/ui';
 import { apiClient } from '../lib/api';
 import { hasPermission, useAuthStore } from '../store/authStore';
+import { useResponsiveLayout } from '../theme/responsive';
 import { colors, radii, spacing } from '../theme/tokens';
 
 type InterventionKind = 'force-close' | 'cancel' | 'correct-time';
@@ -44,6 +48,7 @@ export function LiveMonitoringScreen({
 }) {
   const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
+  const { isCompact, twoColWhenTablet, sectionGap } = useResponsiveLayout();
 
   const [search, setSearch] = useState('');
   const [activeTab, setActiveTab] = useState<MonitorTab>('whereabouts');
@@ -164,7 +169,7 @@ export function LiveMonitoringScreen({
         rightElement={<Badge label="Live" variant="accent" dot />}
       />
 
-      <View style={styles.filters}>
+      <ResponsiveContainer style={{ paddingTop: sectionGap, gap: spacing.sm }}>
         <SearchBar
           value={search}
           onChangeText={setSearch}
@@ -206,10 +211,9 @@ export function LiveMonitoringScreen({
             </>
           ) : null}
         </ScrollView>
-      </View>
+      </ResponsiveContainer>
 
-      <ScrollView
-        contentContainerStyle={styles.list}
+      <ResponsiveScrollBody
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
@@ -249,123 +253,125 @@ export function LiveMonitoringScreen({
           ) : whereaboutsItems.length === 0 ? (
             <StateNotice kind="empty" message="No employees matched your search." />
           ) : (
-            whereaboutsItems.map((emp) => {
-              const visit = emp.activeVisit ?? emp.lastVisit;
-              const isOnSite = emp.status === 'on_site';
-              return (
-                <Card key={emp.employeeId} accentBorder={isOnSite} style={{ gap: spacing.sm }}>
-                  <Pressable
-                    disabled={!visit}
-                    onPress={() =>
-                      visit ? navigation.navigate('VisitDetail', { visitId: visit.id }) : undefined
-                    }
-                    style={{ gap: spacing.sm }}
-                  >
-                    <View style={styles.rowBetween}>
-                      <View style={styles.personRow}>
-                        <Avatar name={emp.fullName} size="md" variant={isOnSite ? 'accent' : 'soft'} />
-                        <View style={{ flex: 1 }}>
-                          <Text style={styles.empHeading} numberOfLines={1}>
-                            {emp.fullName}
-                          </Text>
-                          <Text style={styles.contactSub} numberOfLines={1}>
-                            {[emp.phoneE164, emp.email].filter(Boolean).join(' · ') || 'No contact listed'}
-                          </Text>
+            <ResponsiveGrid columns={twoColWhenTablet}>
+              {whereaboutsItems.map((emp) => {
+                const visit = emp.activeVisit ?? emp.lastVisit;
+                const isOnSite = emp.status === 'on_site';
+                return (
+                  <Card key={emp.employeeId} accentBorder={isOnSite} style={{ flex: 1, gap: spacing.sm }}>
+                    <Pressable
+                      disabled={!visit}
+                      onPress={() =>
+                        visit ? navigation.navigate('VisitDetail', { visitId: visit.id }) : undefined
+                      }
+                      style={{ gap: spacing.sm, flex: 1 }}
+                    >
+                      <View style={styles.rowBetween}>
+                        <View style={styles.personRow}>
+                          <Avatar name={emp.fullName} size="md" variant={isOnSite ? 'accent' : 'soft'} />
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text style={styles.empHeading} numberOfLines={1}>
+                              {emp.fullName}
+                            </Text>
+                            <Text style={styles.contactSub} numberOfLines={1}>
+                              {[emp.phoneE164, emp.email].filter(Boolean).join(' · ') || 'No contact listed'}
+                            </Text>
+                          </View>
                         </View>
+                        <Badge
+                          label={isOnSite ? 'On Site' : 'Off Site'}
+                          variant={isOnSite ? 'accent' : 'neutral'}
+                          dot={isOnSite}
+                        />
                       </View>
-                      <Badge
-                        label={isOnSite ? 'On Site' : 'Off Site'}
-                        variant={isOnSite ? 'accent' : 'neutral'}
-                        dot={isOnSite}
-                      />
-                    </View>
 
-                    {emp.activeVisit ? (
-                      <View style={[styles.siteStrip, styles.siteStripActive]}>
-                        <View style={styles.rowBetween}>
-                          <Text style={styles.siteTitle} numberOfLines={1}>
-                            {emp.activeVisit.siteName}
-                          </Text>
-                          <Text style={styles.elapsedPill}>
-                            {formatDuration(emp.activeVisit.startedAt)}
-                          </Text>
+                      {emp.activeVisit ? (
+                        <View style={[styles.siteStrip, styles.siteStripActive]}>
+                          <View style={styles.rowBetween}>
+                            <Text style={[styles.siteTitle, { flex: 1 }]} numberOfLines={1}>
+                              {emp.activeVisit.siteName}
+                            </Text>
+                            <Text style={styles.elapsedPill}>
+                              {formatDuration(emp.activeVisit.startedAt)}
+                            </Text>
+                          </View>
+                          <View style={styles.metaInlineRow}>
+                            <MaterialIcons name="location-on" size={14} color={colors.accent} />
+                            <Text style={styles.metaInlineText} numberOfLines={1}>
+                              {emp.activeVisit.subCity}, Woreda {emp.activeVisit.woreda} ·{' '}
+                              {emp.activeVisit.permitNumber}
+                            </Text>
+                          </View>
+                          <View style={styles.metaInlineRow}>
+                            <MaterialIcons name="schedule" size={14} color={colors.onSurfaceVariant} />
+                            <Text style={styles.metaInlineText}>
+                              Started {formatAddisAbabaTime(emp.activeVisit.startedAt)}
+                            </Text>
+                          </View>
                         </View>
-                        <View style={styles.metaInlineRow}>
-                          <MaterialIcons name="location-on" size={14} color={colors.accent} />
-                          <Text style={styles.metaInlineText} numberOfLines={1}>
-                            {emp.activeVisit.subCity}, Woreda {emp.activeVisit.woreda} ·{' '}
-                            {emp.activeVisit.permitNumber}
-                          </Text>
+                      ) : emp.lastVisit ? (
+                        <View style={styles.siteStrip}>
+                          <View style={styles.rowBetween}>
+                            <Text style={[styles.siteTitle, { flex: 1 }]} numberOfLines={1}>
+                              Last: {emp.lastVisit.siteName}
+                            </Text>
+                            <VisitStatusBadge status={emp.lastVisit.status} />
+                          </View>
+                          <View style={styles.metaInlineRow}>
+                            <MaterialIcons name="place" size={14} color={colors.onSurfaceVariant} />
+                            <Text style={styles.metaInlineText} numberOfLines={1}>
+                              Woreda {emp.lastVisit.woreda} ·{' '}
+                              {formatAddisAbabaDateTime(
+                                emp.lastVisit.finishedAt ?? emp.lastVisit.startedAt,
+                              )}
+                            </Text>
+                          </View>
                         </View>
-                        <View style={styles.metaInlineRow}>
-                          <MaterialIcons name="schedule" size={14} color={colors.onSurfaceVariant} />
-                          <Text style={styles.metaInlineText}>
-                            Started {formatAddisAbabaTime(emp.activeVisit.startedAt)}
-                          </Text>
+                      ) : (
+                        <View style={styles.siteStrip}>
+                          <Text style={styles.noVisitText}>No site visits recorded yet</Text>
                         </View>
-                      </View>
-                    ) : emp.lastVisit ? (
-                      <View style={styles.siteStrip}>
-                        <View style={styles.rowBetween}>
-                          <Text style={[styles.siteTitle, { flex: 1 }]} numberOfLines={1}>
-                            Last: {emp.lastVisit.siteName}
-                          </Text>
-                          <VisitStatusBadge status={emp.lastVisit.status} />
-                        </View>
-                        <View style={styles.metaInlineRow}>
-                          <MaterialIcons name="place" size={14} color={colors.onSurfaceVariant} />
-                          <Text style={styles.metaInlineText} numberOfLines={1}>
-                            Woreda {emp.lastVisit.woreda} ·{' '}
-                            {formatAddisAbabaDateTime(
-                              emp.lastVisit.finishedAt ?? emp.lastVisit.startedAt,
-                            )}
-                          </Text>
-                        </View>
-                      </View>
-                    ) : (
-                      <View style={styles.siteStrip}>
-                        <Text style={styles.noVisitText}>No site visits recorded yet</Text>
-                      </View>
-                    )}
-                  </Pressable>
+                      )}
+                    </Pressable>
 
-                  {emp.activeVisit && (canForceClose || canCancelAny || canCorrectTime) ? (
-                    <View style={styles.actionRow}>
-                      {canForceClose ? (
-                        <Button
-                          label="Force-Close"
-                          variant="warning"
-                          icon="gavel"
-                          compact
-                          style={styles.actionBtn}
-                          onPress={() => openAction(emp.activeVisit!, 'force-close')}
-                        />
-                      ) : null}
-                      {canCancelAny ? (
-                        <Button
-                          label="Cancel"
-                          variant="destructive"
-                          icon="close"
-                          compact
-                          style={styles.actionBtn}
-                          onPress={() => openAction(emp.activeVisit!, 'cancel')}
-                        />
-                      ) : null}
-                      {canCorrectTime ? (
-                        <Button
-                          label="Edit Time"
-                          variant="secondary"
-                          icon="schedule"
-                          compact
-                          style={styles.actionBtn}
-                          onPress={() => openAction(emp.activeVisit!, 'correct-time')}
-                        />
-                      ) : null}
-                    </View>
-                  ) : null}
-                </Card>
-              );
-            })
+                    {emp.activeVisit && (canForceClose || canCancelAny || canCorrectTime) ? (
+                      <View style={styles.actionRow}>
+                        {canForceClose ? (
+                          <Button
+                            label="Force-Close"
+                            variant="warning"
+                            icon="gavel"
+                            compact
+                            style={[styles.actionBtn, isCompact ? styles.actionBtnWrap : null]}
+                            onPress={() => openAction(emp.activeVisit!, 'force-close')}
+                          />
+                        ) : null}
+                        {canCancelAny ? (
+                          <Button
+                            label="Cancel"
+                            variant="destructive"
+                            icon="close"
+                            compact
+                            style={[styles.actionBtn, isCompact ? styles.actionBtnWrap : null]}
+                            onPress={() => openAction(emp.activeVisit!, 'cancel')}
+                          />
+                        ) : null}
+                        {canCorrectTime ? (
+                          <Button
+                            label="Edit Time"
+                            variant="secondary"
+                            icon="schedule"
+                            compact
+                            style={[styles.actionBtn, isCompact ? styles.actionBtnWrap : null]}
+                            onPress={() => openAction(emp.activeVisit!, 'correct-time')}
+                          />
+                        ) : null}
+                      </View>
+                    ) : null}
+                  </Card>
+                );
+              })}
+            </ResponsiveGrid>
           )
         ) : visitsQuery.isLoading ? (
           <StateNotice kind="loading" message="Loading site visit monitoring board..." />
@@ -374,95 +380,97 @@ export function LiveMonitoringScreen({
         ) : visitItems.length === 0 ? (
           <StateNotice kind="empty" message="No site visits match the selected filter." />
         ) : (
-          visitItems.map((visit) => (
-            <Card
-              key={visit.id}
-              accentBorder={visit.status === 'in_progress'}
-              style={{ gap: spacing.sm }}
-            >
-              <Pressable
-                onPress={() => navigation.navigate('VisitDetail', { visitId: visit.id })}
-                style={{ gap: spacing.sm }}
+          <ResponsiveGrid columns={twoColWhenTablet}>
+            {visitItems.map((visit) => (
+              <Card
+                key={visit.id}
+                accentBorder={visit.status === 'in_progress'}
+                style={{ flex: 1, gap: spacing.sm }}
               >
-                <View style={styles.rowBetween}>
-                  <View style={styles.personRow}>
-                    <Avatar
-                      name={visit.employeeName}
-                      size="sm"
-                      variant={visit.status === 'in_progress' ? 'accent' : 'soft'}
-                    />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.empName} numberOfLines={1}>
-                        {visit.employeeName}
-                      </Text>
-                      <Text style={styles.siteTitle} numberOfLines={1}>
-                        {visit.siteName}
-                      </Text>
-                    </View>
-                  </View>
-                  <VisitStatusBadge status={visit.status} />
-                </View>
-
-                <View style={styles.siteStrip}>
+                <Pressable
+                  onPress={() => navigation.navigate('VisitDetail', { visitId: visit.id })}
+                  style={{ gap: spacing.sm, flex: 1 }}
+                >
                   <View style={styles.rowBetween}>
-                    <View style={styles.metaInlineRow}>
-                      <MaterialIcons name="confirmation-number" size={14} color={colors.secondary} />
-                      <Text style={styles.metaMono}>{visit.permitNumber}</Text>
+                    <View style={styles.personRow}>
+                      <Avatar
+                        name={visit.employeeName}
+                        size="sm"
+                        variant={visit.status === 'in_progress' ? 'accent' : 'soft'}
+                      />
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={styles.empName} numberOfLines={1}>
+                          {visit.employeeName}
+                        </Text>
+                        <Text style={styles.siteTitle} numberOfLines={1}>
+                          {visit.siteName}
+                        </Text>
+                      </View>
                     </View>
-                    <Text style={[styles.metaMono, { color: colors.accent }]}>
-                      {formatDuration(visit.startedAt, visit.finishedAt)}
-                    </Text>
+                    <VisitStatusBadge status={visit.status} />
                   </View>
-                  <View style={styles.rowBetween}>
-                    <View style={styles.metaInlineRow}>
-                      <MaterialIcons name="place" size={14} color={colors.onSurfaceVariant} />
-                      <Text style={styles.metaInlineText}>
-                        {visit.subCity}, Woreda {visit.woreda}
+
+                  <View style={styles.siteStrip}>
+                    <View style={styles.rowBetween}>
+                      <View style={styles.metaInlineRow}>
+                        <MaterialIcons name="confirmation-number" size={14} color={colors.secondary} />
+                        <Text style={styles.metaMono} numberOfLines={1}>{visit.permitNumber}</Text>
+                      </View>
+                      <Text style={[styles.metaMono, { color: colors.accent }]}>
+                        {formatDuration(visit.startedAt, visit.finishedAt)}
                       </Text>
                     </View>
-                    <Text style={styles.metaInlineText}>{formatAddisAbabaTime(visit.startedAt)}</Text>
+                    <View style={styles.rowBetween}>
+                      <View style={styles.metaInlineRow}>
+                        <MaterialIcons name="place" size={14} color={colors.onSurfaceVariant} />
+                        <Text style={styles.metaInlineText} numberOfLines={1}>
+                          {visit.subCity}, Woreda {visit.woreda}
+                        </Text>
+                      </View>
+                      <Text style={styles.metaInlineText}>{formatAddisAbabaTime(visit.startedAt)}</Text>
+                    </View>
                   </View>
-                </View>
-              </Pressable>
+                </Pressable>
 
-              {(visit.status === 'in_progress' && (canForceClose || canCancelAny)) || canCorrectTime ? (
-                <View style={styles.actionRow}>
-                  {visit.status === 'in_progress' && canForceClose ? (
-                    <Button
-                      label="Force-Close"
-                      variant="warning"
-                      icon="gavel"
-                      compact
-                      style={styles.actionBtn}
-                      onPress={() => openAction(visit, 'force-close')}
-                    />
-                  ) : null}
-                  {visit.status === 'in_progress' && canCancelAny ? (
-                    <Button
-                      label="Cancel"
-                      variant="destructive"
-                      icon="close"
-                      compact
-                      style={styles.actionBtn}
-                      onPress={() => openAction(visit, 'cancel')}
-                    />
-                  ) : null}
-                  {canCorrectTime ? (
-                    <Button
-                      label="Edit Time"
-                      variant="secondary"
-                      icon="schedule"
-                      compact
-                      style={styles.actionBtn}
-                      onPress={() => openAction(visit, 'correct-time')}
-                    />
-                  ) : null}
-                </View>
-              ) : null}
-            </Card>
-          ))
+                {(visit.status === 'in_progress' && (canForceClose || canCancelAny)) || canCorrectTime ? (
+                  <View style={styles.actionRow}>
+                    {visit.status === 'in_progress' && canForceClose ? (
+                      <Button
+                        label="Force-Close"
+                        variant="warning"
+                        icon="gavel"
+                        compact
+                        style={[styles.actionBtn, isCompact ? styles.actionBtnWrap : null]}
+                        onPress={() => openAction(visit, 'force-close')}
+                      />
+                    ) : null}
+                    {visit.status === 'in_progress' && canCancelAny ? (
+                      <Button
+                        label="Cancel"
+                        variant="destructive"
+                        icon="close"
+                        compact
+                        style={[styles.actionBtn, isCompact ? styles.actionBtnWrap : null]}
+                        onPress={() => openAction(visit, 'cancel')}
+                      />
+                    ) : null}
+                    {canCorrectTime ? (
+                      <Button
+                        label="Edit Time"
+                        variant="secondary"
+                        icon="schedule"
+                        compact
+                        style={[styles.actionBtn, isCompact ? styles.actionBtnWrap : null]}
+                        onPress={() => openAction(visit, 'correct-time')}
+                      />
+                    ) : null}
+                  </View>
+                ) : null}
+              </Card>
+            ))}
+          </ResponsiveGrid>
         )}
-      </ScrollView>
+      </ResponsiveScrollBody>
 
       <ModalDialog
         visible={Boolean(selectedVisit)}
@@ -521,11 +529,9 @@ export function LiveMonitoringScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  filters: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.sm },
   chips: { gap: spacing.xs, paddingBottom: 4 },
-  list: { padding: spacing.md, gap: spacing.sm, paddingBottom: spacing.xl },
   summaryStrip: { flexDirection: 'row', gap: spacing.sm },
-  summaryTile: { flex: 1, alignItems: 'center', paddingVertical: 12, gap: 2 },
+  summaryTile: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: 12, gap: 2 },
   summaryNum: {
     fontSize: 22,
     fontWeight: '700',
@@ -534,7 +540,7 @@ const styles = StyleSheet.create({
   },
   summaryLabel: { fontSize: 12, fontWeight: '600', color: colors.onSurfaceVariant },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  personRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+  personRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
   empHeading: { fontSize: 15, fontWeight: '700', color: colors.onSurface },
   contactSub: { fontSize: 12, color: colors.onSurfaceVariant },
   empName: { fontSize: 12, fontWeight: '700', color: colors.secondary },
@@ -557,16 +563,18 @@ const styles = StyleSheet.create({
     color: colors.accent,
     fontVariant: ['tabular-nums'],
   },
-  metaInlineRow: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1 },
+  metaInlineRow: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1, minWidth: 0 },
   metaInlineText: { fontSize: 12, color: colors.onSurfaceVariant, flexShrink: 1 },
   metaMono: { fontSize: 12, fontWeight: '600', color: colors.onSurface, fontVariant: ['tabular-nums'] },
   noVisitText: { fontSize: 12, color: colors.onSurfaceVariant },
   actionRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.xs,
     paddingTop: spacing.xs,
     borderTopWidth: 1,
     borderTopColor: colors.outlineVariant,
   },
-  actionBtn: { flex: 1, paddingHorizontal: 6 },
+  actionBtn: { flex: 1, minWidth: 94, paddingHorizontal: 8 },
+  actionBtnWrap: { minWidth: '46%' },
 });

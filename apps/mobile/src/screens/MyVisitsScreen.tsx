@@ -16,12 +16,16 @@ import {
   Card,
   Chip,
   IconBox,
+  ResponsiveContainer,
+  ResponsiveGrid,
+  ResponsiveScrollBody,
   SafeTopHeader,
   SearchBar,
   StateNotice,
   VisitStatusBadge,
 } from '../components/ui';
 import { apiClient } from '../lib/api';
+import { useResponsiveLayout } from '../theme/responsive';
 import { colors, radii, spacing } from '../theme/tokens';
 
 export function MyVisitsScreen({
@@ -29,6 +33,7 @@ export function MyVisitsScreen({
 }: {
   navigation: { navigate: (route: string, params?: Record<string, unknown>) => void };
 }) {
+  const { twoColWhenTablet, sectionGap } = useResponsiveLayout();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<VisitStatus | undefined>(undefined);
 
@@ -55,7 +60,7 @@ export function MyVisitsScreen({
         rightElement={<Badge label={`${query.data?.total ?? 0}`} variant="primary" />}
       />
 
-      <View style={styles.filterArea}>
+      <ResponsiveContainer style={{ paddingTop: sectionGap, gap: spacing.sm }}>
         <SearchBar
           value={search}
           onChangeText={setSearch}
@@ -82,10 +87,9 @@ export function MyVisitsScreen({
             onPress={() => setStatus('cancelled')}
           />
         </ScrollView>
-      </View>
+      </ResponsiveContainer>
 
-      <ScrollView
-        contentContainerStyle={styles.list}
+      <ResponsiveScrollBody
         refreshControl={
           <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
         }
@@ -97,78 +101,79 @@ export function MyVisitsScreen({
         ) : items.length === 0 ? (
           <StateNotice kind="empty" message="No site visits match your search or filter." />
         ) : (
-          items.map((visit) => {
-            const isActive = visit.status === 'in_progress';
-            const iconTone = isActive ? 'accent' : visit.status === 'completed' ? 'success' : 'error';
-            return (
-              <Pressable
-                key={visit.id}
-                onPress={() =>
-                  navigation.navigate(
-                    isActive ? 'ActiveVisit' : 'VisitDetail',
-                    { visitId: visit.id },
-                  )
-                }
-              >
-                <Card accentBorder={isActive} style={{ gap: spacing.sm }}>
-                  <View style={styles.rowBetween}>
-                    <View style={styles.titleRow}>
-                      <IconBox icon="business" tone={iconTone} size="sm" />
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.cardTitle} numberOfLines={1}>
-                          {visit.siteName}
+          <ResponsiveGrid columns={twoColWhenTablet}>
+            {items.map((visit) => {
+              const isActive = visit.status === 'in_progress';
+              const iconTone = isActive ? 'accent' : visit.status === 'completed' ? 'success' : 'error';
+              return (
+                <Pressable
+                  key={visit.id}
+                  style={{ flex: 1 }}
+                  onPress={() =>
+                    navigation.navigate(
+                      isActive ? 'ActiveVisit' : 'VisitDetail',
+                      { visitId: visit.id },
+                    )
+                  }
+                >
+                  <Card accentBorder={isActive} style={{ flex: 1, gap: spacing.sm }}>
+                    <View style={styles.rowBetween}>
+                      <View style={styles.titleRow}>
+                        <IconBox icon="business" tone={iconTone} size="sm" />
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text style={styles.cardTitle} numberOfLines={1}>
+                            {visit.siteName}
+                          </Text>
+                          <Text style={styles.permitText} numberOfLines={1}>{visit.permitNumber}</Text>
+                        </View>
+                      </View>
+                      <VisitStatusBadge status={visit.status} />
+                    </View>
+
+                    <View style={styles.metaStrip}>
+                      <View style={[styles.metaItem, { flex: 1, minWidth: 0 }]}>
+                        <MaterialIcons name="place" size={14} color={colors.onSurfaceVariant} />
+                        <Text style={styles.cardSub} numberOfLines={1}>
+                          {visit.subCity}, Woreda {visit.woreda}
                         </Text>
-                        <Text style={styles.permitText}>{visit.permitNumber}</Text>
+                      </View>
+                      <View style={styles.metaItem}>
+                        <MaterialIcons name="schedule" size={14} color={colors.secondary} />
+                        <Text style={styles.durationText}>
+                          {visit.finishedAt
+                            ? formatDuration(visit.startedAt, visit.finishedAt)
+                            : visit.status === 'cancelled'
+                              ? 'Cancelled'
+                              : 'Ongoing'}
+                        </Text>
                       </View>
                     </View>
-                    <VisitStatusBadge status={visit.status} />
-                  </View>
 
-                  <View style={styles.metaStrip}>
-                    <View style={styles.metaItem}>
-                      <MaterialIcons name="place" size={14} color={colors.onSurfaceVariant} />
-                      <Text style={styles.cardSub}>
-                        {visit.subCity}, Woreda {visit.woreda}
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.timeSub} numberOfLines={1}>
+                        {formatAddisAbabaDateTime(visit.startedAt)}
+                        {visit.status === 'cancelled' && visit.cancelReason
+                          ? ` · ${visit.cancelReason}`
+                          : ''}
                       </Text>
+                      <MaterialIcons name="chevron-right" size={18} color={colors.outline} />
                     </View>
-                    <View style={styles.metaItem}>
-                      <MaterialIcons name="schedule" size={14} color={colors.secondary} />
-                      <Text style={styles.durationText}>
-                        {visit.finishedAt
-                          ? formatDuration(visit.startedAt, visit.finishedAt)
-                          : visit.status === 'cancelled'
-                            ? 'Cancelled'
-                            : 'Ongoing'}
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.rowBetween}>
-                    <Text style={styles.timeSub} numberOfLines={1}>
-                      {formatAddisAbabaDateTime(visit.startedAt)}
-                      {visit.status === 'cancelled' && visit.cancelReason
-                        ? ` · ${visit.cancelReason}`
-                        : ''}
-                    </Text>
-                    <MaterialIcons name="chevron-right" size={18} color={colors.outline} />
-                  </View>
-                </Card>
-              </Pressable>
-            );
-          })
+                  </Card>
+                </Pressable>
+              );
+            })}
+          </ResponsiveGrid>
         )}
-      </ScrollView>
+      </ResponsiveScrollBody>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  filterArea: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.sm },
   chips: { gap: spacing.xs, paddingBottom: 4 },
-  list: { padding: spacing.md, gap: spacing.sm, paddingBottom: spacing.xl },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
   cardTitle: { fontSize: 15, fontWeight: '700', color: colors.onSurface },
   permitText: { fontSize: 12, fontWeight: '600', color: colors.secondary },
   metaStrip: {
@@ -181,9 +186,10 @@ const styles = StyleSheet.create({
     borderRadius: radii.default,
     paddingHorizontal: 10,
     paddingVertical: 7,
+    gap: 8,
   },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  cardSub: { fontSize: 12, color: colors.onSurfaceVariant },
+  cardSub: { fontSize: 12, color: colors.onSurfaceVariant, flexShrink: 1 },
   durationText: { fontSize: 12, fontWeight: '700', color: colors.onSurface, fontVariant: ['tabular-nums'] },
   timeSub: { fontSize: 12, color: colors.onSurfaceVariant, flex: 1 },
 });

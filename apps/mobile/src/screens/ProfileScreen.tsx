@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { DEFAULT_SUB_CITY, DISPLAY_TIMEZONE, PERMISSION_KEYS } from '@repo/shared-types';
 import { changePasswordSchema } from '@repo/validation';
@@ -9,12 +9,14 @@ import {
   Card,
   InfoRow,
   ModalDialog,
+  ResponsiveScrollBody,
   SafeTopHeader,
   TextField,
   getInitials,
 } from '../components/ui';
 import { apiClient } from '../lib/api';
 import { hasPermission, useAuthStore } from '../store/authStore';
+import { useResponsiveLayout } from '../theme/responsive';
 import { cardShadow, colors, radii, spacing } from '../theme/tokens';
 
 export function ProfileScreen({
@@ -25,6 +27,7 @@ export function ProfileScreen({
   const user = useAuthStore((s) => s.user);
   const refreshToken = useAuthStore((s) => s.refreshToken);
   const clearSession = useAuthStore((s) => s.clearSession);
+  const { scaleSize } = useResponsiveLayout();
 
   const [pwdVisible, setPwdVisible] = useState(false);
   const [showPasswords, setShowPasswords] = useState(false);
@@ -95,12 +98,12 @@ export function ProfileScreen({
         icon="person"
         tone="primary"
       />
-      <ScrollView contentContainerStyle={styles.body}>
+      <ResponsiveScrollBody form>
         <View style={[styles.heroCard, cardShadow]}>
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>{getInitials(user?.fullName ?? 'LK')}</Text>
           </View>
-          <Text style={styles.name}>{user?.fullName}</Text>
+          <Text style={[styles.name, { fontSize: scaleSize(19) }]}>{user?.fullName}</Text>
           <Text style={styles.contact}>
             {[user?.email, user?.phoneE164].filter(Boolean).join(' · ')}
           </Text>
@@ -204,14 +207,13 @@ export function ProfileScreen({
             error={pwdError}
           />
         </ModalDialog>
-      </ScrollView>
+      </ResponsiveScrollBody>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  body: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
   heroCard: {
     backgroundColor: colors.primary,
     borderRadius: radii.lg,
@@ -231,8 +233,8 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   avatarText: { color: '#FFFFFF', fontSize: 22, fontWeight: '700' },
-  name: { fontSize: 19, fontWeight: '700', color: '#FFFFFF' },
-  contact: { fontSize: 13, color: '#C7D2FE' },
+  name: { fontWeight: '700', color: '#FFFFFF', textAlign: 'center' },
+  contact: { fontSize: 13, color: '#C7D2FE', textAlign: 'center' },
   rolesWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, StyleSheet, Switch, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -14,12 +14,15 @@ import {
   Card,
   IconBox,
   NoticeBanner,
+  ResponsiveGrid,
+  ResponsiveScrollBody,
   StateNotice,
   TextField,
 } from '../components/ui';
 import { apiClient } from '../lib/api';
 import type { RootStackParamList } from '../navigation/types';
 import { hasPermission, useAuthStore } from '../store/authStore';
+import { useResponsiveLayout } from '../theme/responsive';
 import { colors, radii, spacing } from '../theme/tokens';
 
 export function RoleDetailScreen({
@@ -28,6 +31,7 @@ export function RoleDetailScreen({
   const { roleId } = route.params;
   const actor = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
+  const { twoColWhenTablet } = useResponsiveLayout();
 
   const canEditRole = hasPermission(actor, PERMISSION_KEYS.ROLES_UPDATE);
   const canManagePerms = hasPermission(actor, PERMISSION_KEYS.ROLES_MANAGE_PERMISSIONS);
@@ -100,9 +104,9 @@ export function RoleDetailScreen({
   if (roleQuery.isLoading) {
     return (
       <View style={styles.root}>
-        <View style={{ padding: spacing.md }}>
+        <ResponsiveScrollBody form>
           <StateNotice kind="loading" message="Loading role permissions..." />
-        </View>
+        </ResponsiveScrollBody>
       </View>
     );
   }
@@ -110,13 +114,13 @@ export function RoleDetailScreen({
   if (roleQuery.isError || !roleQuery.data) {
     return (
       <View style={styles.root}>
-        <View style={{ padding: spacing.md }}>
+        <ResponsiveScrollBody form>
           <StateNotice
             kind="error"
             message="Failed to load role."
             onRetry={() => void roleQuery.refetch()}
           />
-        </View>
+        </ResponsiveScrollBody>
       </View>
     );
   }
@@ -124,117 +128,123 @@ export function RoleDetailScreen({
   const role = roleQuery.data;
 
   return (
-    <ScrollView style={styles.root} contentContainerStyle={styles.body}>
-      {role.isSystem ? (
-        <NoticeBanner
-          variant="warning"
-          icon="shield"
-          title="Protected System Role"
-          message="Super Admin cannot be renamed, disabled, or stripped of protected governance permissions."
-        />
-      ) : null}
-
-      <Card tone="primary" style={{ gap: spacing.md }}>
-        <View style={styles.rowBetween}>
-          <View style={styles.titleRow}>
-            <IconBox
-              icon={role.isSystem ? 'shield' : 'badge'}
-              tone={role.isSystem ? 'warning' : 'primary'}
-              size="md"
-            />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.cardTitle}>{role.name}</Text>
-              <Text style={styles.subText}>{selectedCodes.length} permissions enabled</Text>
-            </View>
-          </View>
-          <Badge
-            label={isActive ? 'Active' : 'Disabled'}
-            variant={isActive ? 'success' : 'error'}
-            dot={isActive}
+    <KeyboardAvoidingView
+      style={styles.root}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ResponsiveScrollBody keyboardShouldPersistTaps="handled">
+        {role.isSystem ? (
+          <NoticeBanner
+            variant="warning"
+            icon="shield"
+            title="Protected System Role"
+            message="Super Admin cannot be renamed, disabled, or stripped of protected governance permissions."
           />
-        </View>
+        ) : null}
 
-        <TextField
-          label="Role Name"
-          icon="badge"
-          editable={canEditRole && !role.isSystem}
-          value={name}
-          onChangeText={setName}
-        />
-        <TextField
-          label="Description"
-          icon="notes"
-          editable={canEditRole}
-          multiline
-          value={description}
-          onChangeText={setDescription}
-        />
-        {!role.isSystem && canEditRole ? (
-          <View style={styles.switchRow}>
-            <Text style={styles.switchLabel}>Role Enabled</Text>
-            <Switch
-              value={isActive}
-              onValueChange={setIsActive}
-              trackColor={{ false: colors.outlineVariant, true: colors.secondary }}
-              thumbColor="#FFFFFF"
+        <Card tone="primary" style={{ gap: spacing.md }}>
+          <View style={styles.rowBetween}>
+            <View style={styles.titleRow}>
+              <IconBox
+                icon={role.isSystem ? 'shield' : 'badge'}
+                tone={role.isSystem ? 'warning' : 'primary'}
+                size="md"
+              />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.cardTitle}>{role.name}</Text>
+                <Text style={styles.subText}>{selectedCodes.length} permissions enabled</Text>
+              </View>
+            </View>
+            <Badge
+              label={isActive ? 'Active' : 'Disabled'}
+              variant={isActive ? 'success' : 'error'}
+              dot={isActive}
             />
           </View>
-        ) : null}
-      </Card>
 
-      {groupedCatalog.map(([category, perms]) => {
-        const grantedInCat = perms.filter((p) => selectedCodes.includes(p.code)).length;
-        return (
-          <Card key={category} style={{ gap: spacing.sm }}>
-            <View style={styles.rowBetween}>
-              <Text style={styles.categoryTitle}>{category}</Text>
-              <Badge label={`${grantedInCat} / ${perms.length}`} variant="primary" />
+          <TextField
+            label="Role Name"
+            icon="badge"
+            editable={canEditRole && !role.isSystem}
+            value={name}
+            onChangeText={setName}
+          />
+          <TextField
+            label="Description"
+            icon="notes"
+            editable={canEditRole}
+            multiline
+            value={description}
+            onChangeText={setDescription}
+          />
+          {!role.isSystem && canEditRole ? (
+            <View style={styles.switchRow}>
+              <Text style={styles.switchLabel}>Role Enabled</Text>
+              <Switch
+                value={isActive}
+                onValueChange={setIsActive}
+                trackColor={{ false: colors.outlineVariant, true: colors.secondary }}
+                thumbColor="#FFFFFF"
+              />
             </View>
-            {perms.map((perm) => {
-              const enabled = selectedCodes.includes(perm.code);
-              const lockedProtected = role.isSystem && Boolean(perm.protectedForSuperAdmin);
-              return (
-                <View key={perm.code} style={styles.permRow}>
-                  <View style={{ flex: 1, gap: 3 }}>
-                    <View style={styles.codePill}>
-                      <Text style={styles.permCode}>{perm.code}</Text>
-                    </View>
-                    <Text style={styles.permDesc}>{perm.description}</Text>
-                  </View>
-                  <Switch
-                    disabled={!canManagePerms || lockedProtected}
-                    value={enabled}
-                    onValueChange={() => togglePerm(perm.code)}
-                    trackColor={{ false: colors.outlineVariant, true: colors.secondary }}
-                    thumbColor="#FFFFFF"
-                  />
+          ) : null}
+        </Card>
+
+        <ResponsiveGrid columns={twoColWhenTablet}>
+          {groupedCatalog.map(([category, perms]) => {
+            const grantedInCat = perms.filter((p) => selectedCodes.includes(p.code)).length;
+            return (
+              <Card key={category} style={{ flex: 1, gap: spacing.sm }}>
+                <View style={styles.rowBetween}>
+                  <Text style={styles.categoryTitle}>{category}</Text>
+                  <Badge label={`${grantedInCat} / ${perms.length}`} variant="primary" />
                 </View>
-              );
-            })}
-          </Card>
-        );
-      })}
+                {perms.map((perm) => {
+                  const enabled = selectedCodes.includes(perm.code);
+                  const lockedProtected = role.isSystem && Boolean(perm.protectedForSuperAdmin);
+                  return (
+                    <View key={perm.code} style={styles.permRow}>
+                      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                        <View style={styles.codePill}>
+                          <Text style={styles.permCode}>{perm.code}</Text>
+                        </View>
+                        <Text style={styles.permDesc}>{perm.description}</Text>
+                      </View>
+                      <Switch
+                        disabled={!canManagePerms || lockedProtected}
+                        value={enabled}
+                        onValueChange={() => togglePerm(perm.code)}
+                        trackColor={{ false: colors.outlineVariant, true: colors.secondary }}
+                        thumbColor="#FFFFFF"
+                      />
+                    </View>
+                  );
+                })}
+              </Card>
+            );
+          })}
+        </ResponsiveGrid>
 
-      {feedback ? (
-        <NoticeBanner
-          variant={feedback.type === 'success' ? 'success' : 'error'}
-          icon={feedback.type === 'success' ? 'check-circle' : 'error-outline'}
-          message={feedback.text}
-        />
-      ) : null}
+        {feedback ? (
+          <NoticeBanner
+            variant={feedback.type === 'success' ? 'success' : 'error'}
+            icon={feedback.type === 'success' ? 'check-circle' : 'error-outline'}
+            message={feedback.text}
+          />
+        ) : null}
 
-      {(canEditRole || canManagePerms) ? (
-        <Button label="Save Role & Permissions" icon="save" loading={saving} onPress={handleSave} />
-      ) : null}
-    </ScrollView>
+        {(canEditRole || canManagePerms) ? (
+          <Button label="Save Role & Permissions" icon="save" loading={saving} onPress={handleSave} />
+        ) : null}
+      </ResponsiveScrollBody>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  body: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 },
   cardTitle: { fontSize: 17, fontWeight: '700', color: colors.onSurface },
   subText: { fontSize: 12, color: colors.onSurfaceVariant },
   switchRow: {

@@ -1,19 +1,23 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
+  type RefreshControlProps,
   type StyleProp,
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useResponsiveLayout } from '../theme/responsive';
 import { cardShadow, colors, radii, spacing } from '../theme/tokens';
 
 export type Tone = 'primary' | 'secondary' | 'accent' | 'success' | 'warning' | 'error' | 'neutral';
@@ -46,34 +50,168 @@ export function SafeTopHeader({
   style?: StyleProp<ViewStyle>;
 }) {
   const insets = useSafeAreaInsets();
+  const { horizontalPadding, contentMaxWidth, scaleSize } = useResponsiveLayout();
+
   return (
     <View
       style={[
-        styles.safeHeader,
-        { paddingTop: Math.max(insets.top, 10) + 10 },
+        styles.safeHeaderOuter,
+        {
+          paddingTop: Math.max(insets.top, 10) + 10,
+          paddingLeft: Math.max(insets.left, horizontalPadding),
+          paddingRight: Math.max(insets.right, horizontalPadding),
+        },
         style,
       ]}
     >
-      {children ?? (
-        <>
-          <View style={styles.headerTitleGroup}>
-            {icon ? <IconBox icon={icon} tone={tone} size="md" /> : null}
-            <View style={{ flex: 1 }}>
-              {title ? (
-                <Text style={styles.headerTitleText} numberOfLines={1}>
-                  {title}
-                </Text>
-              ) : null}
-              {subtitle ? (
-                <Text style={styles.headerSubtitleText} numberOfLines={1}>
-                  {subtitle}
-                </Text>
-              ) : null}
+      <View
+        style={[
+          styles.safeHeaderInner,
+          contentMaxWidth ? { maxWidth: contentMaxWidth, alignSelf: 'center', width: '100%' } : null,
+        ]}
+      >
+        {children ?? (
+          <>
+            <View style={styles.headerTitleGroup}>
+              {icon ? <IconBox icon={icon} tone={tone} size="md" /> : null}
+              <View style={{ flex: 1, minWidth: 0 }}>
+                {title ? (
+                  <Text style={[styles.headerTitleText, { fontSize: scaleSize(18) }]} numberOfLines={1}>
+                    {title}
+                  </Text>
+                ) : null}
+                {subtitle ? (
+                  <Text style={styles.headerSubtitleText} numberOfLines={1}>
+                    {subtitle}
+                  </Text>
+                ) : null}
+              </View>
             </View>
-          </View>
-          {rightElement}
-        </>
-      )}
+            {rightElement}
+          </>
+        )}
+      </View>
+    </View>
+  );
+}
+
+export function ResponsiveContainer({
+  children,
+  form,
+  style,
+}: {
+  children: React.ReactNode;
+  form?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const insets = useSafeAreaInsets();
+  const { horizontalPadding, contentMaxWidth, formMaxWidth, sectionGap } = useResponsiveLayout();
+  const maxWidth = form ? formMaxWidth : contentMaxWidth;
+
+  return (
+    <View
+      style={[
+        {
+          width: '100%',
+          maxWidth,
+          alignSelf: 'center',
+          paddingLeft: Math.max(insets.left, horizontalPadding),
+          paddingRight: Math.max(insets.right, horizontalPadding),
+          gap: sectionGap,
+        },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
+}
+
+export function ResponsiveScrollBody({
+  children,
+  form,
+  refreshControl,
+  keyboardShouldPersistTaps,
+  contentStyle,
+}: {
+  children: React.ReactNode;
+  form?: boolean;
+  refreshControl?: React.ReactElement<RefreshControlProps>;
+  keyboardShouldPersistTaps?: 'always' | 'never' | 'handled';
+  contentStyle?: StyleProp<ViewStyle>;
+}) {
+  const insets = useSafeAreaInsets();
+  const { horizontalPadding, contentMaxWidth, formMaxWidth, sectionGap } = useResponsiveLayout();
+  const maxWidth = form ? formMaxWidth : contentMaxWidth;
+
+  return (
+    <ScrollView
+      style={{ flex: 1 }}
+      keyboardShouldPersistTaps={keyboardShouldPersistTaps}
+      refreshControl={refreshControl}
+      contentContainerStyle={{
+        paddingTop: sectionGap,
+        paddingBottom: Math.max(insets.bottom, 16) + spacing.lg,
+        paddingLeft: Math.max(insets.left, horizontalPadding),
+        paddingRight: Math.max(insets.right, horizontalPadding),
+      }}
+    >
+      <View
+        style={[
+          {
+            width: '100%',
+            maxWidth,
+            alignSelf: 'center',
+            gap: sectionGap,
+          },
+          contentStyle,
+        ]}
+      >
+        {children}
+      </View>
+    </ScrollView>
+  );
+}
+
+export function ResponsiveGrid({
+  children,
+  columns,
+  gap,
+}: {
+  children: React.ReactNode;
+  columns?: number;
+  gap?: number;
+}) {
+  const { gridColumns, isCompact } = useResponsiveLayout();
+  const colCount = Math.max(1, columns ?? gridColumns);
+  const gridGap = gap ?? (isCompact ? spacing.sm : 12);
+  const items = React.Children.toArray(children).filter(Boolean);
+
+  if (colCount === 1) {
+    return <View style={{ gap: gridGap }}>{items}</View>;
+  }
+
+  const rows: React.ReactNode[][] = [];
+  for (let i = 0; i < items.length; i += colCount) {
+    rows.push(items.slice(i, i + colCount));
+  }
+
+  return (
+    <View style={{ gap: gridGap }}>
+      {rows.map((row, rowIdx) => (
+        <View key={rowIdx} style={{ flexDirection: 'row', gap: gridGap, alignItems: 'stretch' }}>
+          {row.map((child, cellIdx) => (
+            <View key={cellIdx} style={{ flex: 1, minWidth: 0 }}>
+              {child}
+            </View>
+          ))}
+          {row.length < colCount
+            ? Array.from({ length: colCount - row.length }).map((_, padIdx) => (
+                <View key={`pad-${padIdx}`} style={{ flex: 1, minWidth: 0 }} />
+              ))
+            : null}
+        </View>
+      ))}
     </View>
   );
 }
@@ -94,7 +232,9 @@ export function Avatar({
   size?: 'sm' | 'md' | 'lg';
   variant?: 'primary' | 'soft' | 'accent';
 }) {
-  const dim = size === 'sm' ? 30 : size === 'lg' ? 62 : 42;
+  const { isCompact } = useResponsiveLayout();
+  const baseDim = size === 'sm' ? 30 : size === 'lg' ? 62 : 42;
+  const dim = isCompact ? Math.round(baseDim * 0.92) : baseDim;
   const fontSize = size === 'sm' ? 11 : size === 'lg' ? 21 : 15;
   const bg =
     variant === 'primary'
@@ -118,6 +258,7 @@ export function Avatar({
         backgroundColor: bg,
         alignItems: 'center',
         justifyContent: 'center',
+        flexShrink: 0,
       }}
     >
       <Text style={{ color: fg, fontSize, fontWeight: '700' }}>{getInitials(name)}</Text>
@@ -134,9 +275,11 @@ export function IconBox({
   tone?: Tone;
   size?: 'sm' | 'md' | 'lg';
 }) {
+  const { isCompact } = useResponsiveLayout();
   const palette = TONE_PALETTE[tone];
-  const dim = size === 'sm' ? 34 : size === 'lg' ? 48 : 42;
-  const iconSize = size === 'sm' ? 18 : size === 'lg' ? 24 : 21;
+  const baseDim = size === 'sm' ? 34 : size === 'lg' ? 48 : 42;
+  const dim = isCompact ? Math.round(baseDim * 0.92) : baseDim;
+  const iconSize = size === 'sm' ? 18 : size === 'lg' ? 23 : 20;
   const radius = size === 'sm' ? radii.sm : radii.default;
 
   return (
@@ -148,6 +291,7 @@ export function IconBox({
         backgroundColor: palette.bg,
         alignItems: 'center',
         justifyContent: 'center',
+        flexShrink: 0,
       }}
     >
       <MaterialIcons name={icon} size={iconSize} color={palette.fg} />
@@ -200,8 +344,17 @@ export function InfoRow({
   valueColor?: string;
   hideDivider?: boolean;
 }) {
+  const { isCompact, fontScale } = useResponsiveLayout();
+  const stackVertically = isCompact || fontScale >= 1.25;
+
   return (
-    <View style={[styles.infoRow, hideDivider ? styles.infoRowNoBorder : null]}>
+    <View
+      style={[
+        styles.infoRow,
+        stackVertically ? styles.infoRowStacked : null,
+        hideDivider ? styles.infoRowNoBorder : null,
+      ]}
+    >
       <View style={styles.infoLabelGroup}>
         {icon ? <MaterialIcons name={icon} size={15} color={colors.onSurfaceVariant} /> : null}
         <Text style={styles.infoLabel}>{label}</Text>
@@ -209,6 +362,7 @@ export function InfoRow({
       <Text
         style={[
           styles.infoValue,
+          stackVertically ? styles.infoValueStacked : null,
           mono ? styles.infoValueMono : null,
           { color: valueColor },
         ]}
@@ -230,11 +384,13 @@ export function PagerBar({
   onPrev: () => void;
   onNext: () => void;
 }) {
+  const { isCompact } = useResponsiveLayout();
   const safeTotal = Math.max(totalPages, 1);
+
   return (
     <View style={[styles.pagerBar, cardShadow]}>
       <Button
-        label="Previous"
+        label={isCompact ? 'Prev' : 'Previous'}
         variant="secondary"
         icon="chevron-left"
         compact
@@ -243,7 +399,7 @@ export function PagerBar({
       />
       <View style={styles.pagerPill}>
         <Text style={styles.pagerText}>
-          Page {page} / {safeTotal}
+          {isCompact ? `${page} / ${safeTotal}` : `Page ${page} / ${safeTotal}`}
         </Text>
       </View>
       <Button
@@ -269,6 +425,7 @@ export function Card({
   tone?: 'default' | 'accent' | 'primary';
   style?: StyleProp<ViewStyle>;
 }) {
+  const { isCompact } = useResponsiveLayout();
   const borderStyle = accentBorder || tone === 'accent'
     ? styles.cardAccent
     : tone === 'primary'
@@ -276,7 +433,15 @@ export function Card({
       : styles.cardDefault;
 
   return (
-    <View style={[styles.card, cardShadow, borderStyle, style]}>
+    <View
+      style={[
+        styles.card,
+        isCompact ? { padding: 12 } : null,
+        cardShadow,
+        borderStyle,
+        style,
+      ]}
+    >
       {children}
     </View>
   );
@@ -297,7 +462,9 @@ export function Badge({
   return (
     <View style={[styles.badge, { backgroundColor: palette.bg }]}>
       {dot ? <View style={[styles.badgeDot, { backgroundColor: palette.fg }]} /> : null}
-      <Text style={[styles.badgeText, { color: palette.fg }]}>{label}</Text>
+      <Text style={[styles.badgeText, { color: palette.fg }]} numberOfLines={1}>
+        {label}
+      </Text>
     </View>
   );
 }
@@ -327,6 +494,7 @@ export function Button({
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { isCompact } = useResponsiveLayout();
   const isDisabled = Boolean(disabled || loading);
   const bg = isDisabled
     ? colors.surfaceHigh
@@ -371,6 +539,7 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
+        isCompact ? styles.buttonPhoneCompact : null,
         compact ? styles.buttonCompact : null,
         elevated ? cardShadow : null,
         { backgroundColor: bg, borderColor, opacity: pressed && !isDisabled ? 0.85 : 1 },
@@ -380,10 +549,14 @@ export function Button({
       {loading ? (
         <ActivityIndicator size="small" color={textColor} />
       ) : icon ? (
-        <MaterialIcons name={icon} size={compact ? 16 : 18} color={textColor} />
+        <MaterialIcons name={icon} size={compact || isCompact ? 16 : 18} color={textColor} />
       ) : null}
       <Text
-        style={[styles.buttonText, compact ? styles.buttonCompactText : null, { color: textColor }]}
+        style={[
+          styles.buttonText,
+          compact || isCompact ? styles.buttonCompactText : null,
+          { color: textColor, flexShrink: 1 },
+        ]}
         numberOfLines={1}
       >
         {label}
@@ -633,10 +806,15 @@ export function ModalDialog({
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
+  const { modalMaxWidth, horizontalPadding } = useResponsiveLayout();
+
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={styles.modalBackdrop}>
-        <View style={[styles.modalCard, cardShadow]}>
+      <KeyboardAvoidingView
+        style={[styles.modalBackdrop, { paddingHorizontal: horizontalPadding }]}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <View style={[styles.modalCard, cardShadow, { maxWidth: modalMaxWidth }]}>
           <View style={styles.modalHeader}>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[styles.modalTitle, { color: titleColor }]}>{title}</Text>
@@ -651,23 +829,28 @@ export function ModalDialog({
               <MaterialIcons name="close" size={20} color={colors.onSurfaceVariant} />
             </Pressable>
           </View>
-          <ScrollView style={styles.modalBody} contentContainerStyle={{ gap: spacing.sm }}>
+          <ScrollView
+            style={styles.modalBody}
+            contentContainerStyle={{ gap: spacing.sm }}
+            keyboardShouldPersistTaps="handled"
+          >
             {children}
           </ScrollView>
           {footer ? <View style={styles.modalFooter}>{footer}</View> : null}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  safeHeader: {
+  safeHeaderOuter: {
     backgroundColor: colors.surfaceLowest,
     borderBottomWidth: 1,
     borderBottomColor: colors.outlineVariant,
-    paddingHorizontal: spacing.md,
     paddingBottom: 14,
+  },
+  safeHeaderInner: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -678,9 +861,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     flex: 1,
+    minWidth: 0,
   },
   headerTitleText: {
-    fontSize: 18,
     fontWeight: '700',
     color: colors.onSurface,
   },
@@ -698,6 +881,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flex: 1,
+    minWidth: 0,
   },
   sectionHeaderTitle: {
     fontSize: 15,
@@ -729,6 +914,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.surfaceContainer,
   },
+  infoRowStacked: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 3,
+  },
   infoRowNoBorder: {
     borderBottomWidth: 0,
     paddingBottom: 2,
@@ -737,6 +927,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    flexShrink: 0,
   },
   infoLabel: {
     fontSize: 12,
@@ -747,6 +938,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     flex: 1,
     textAlign: 'right',
+  },
+  infoValueStacked: {
+    flex: 0,
+    textAlign: 'left',
   },
   infoValueMono: {
     fontVariant: ['tabular-nums'],
@@ -761,6 +956,7 @@ const styles = StyleSheet.create({
     borderColor: colors.outlineVariant,
     padding: spacing.sm,
     marginTop: spacing.xs,
+    gap: spacing.xs,
   },
   pagerPill: {
     backgroundColor: colors.primaryContainer,
@@ -799,6 +995,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: radii.full,
     alignSelf: 'flex-start',
+    flexShrink: 0,
   },
   badgeDot: {
     width: 6,
@@ -811,6 +1008,7 @@ const styles = StyleSheet.create({
   },
   button: {
     minHeight: 46,
+    minWidth: 0,
     paddingHorizontal: spacing.md,
     paddingVertical: 11,
     borderRadius: radii.default,
@@ -820,9 +1018,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 7,
   },
+  buttonPhoneCompact: {
+    minHeight: 42,
+    paddingHorizontal: 12,
+  },
   buttonCompact: {
     minHeight: 38,
-    paddingHorizontal: 12,
+    paddingHorizontal: 11,
     paddingVertical: 7,
   },
   buttonText: {
@@ -830,7 +1032,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   buttonCompactText: {
-    fontSize: 13,
+    fontSize: 12,
   },
   searchBar: {
     minHeight: 46,
@@ -845,6 +1047,7 @@ const styles = StyleSheet.create({
   },
   searchInput: {
     flex: 1,
+    minWidth: 0,
     fontSize: 14,
     color: colors.onSurface,
     paddingVertical: 10,
@@ -884,6 +1087,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
+    minWidth: 0,
     fontSize: 14,
     color: colors.onSurface,
     paddingVertical: 9,
@@ -958,14 +1162,16 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'rgba(15, 23, 42, 0.52)',
     justifyContent: 'center',
-    padding: spacing.md,
+    alignItems: 'center',
+    paddingVertical: spacing.md,
   },
   modalCard: {
+    width: '100%',
     backgroundColor: colors.surfaceLowest,
     borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
-    maxHeight: '85%',
+    maxHeight: '88%',
     overflow: 'hidden',
   },
   modalHeader: {
@@ -995,6 +1201,7 @@ const styles = StyleSheet.create({
   },
   modalFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'flex-end',
     gap: spacing.sm,
     padding: spacing.md,

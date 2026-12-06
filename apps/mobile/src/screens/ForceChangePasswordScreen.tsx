@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { APP_NAME } from '@repo/shared-types';
 import { changePasswordSchema } from '@repo/validation';
@@ -7,12 +8,15 @@ import { ApiClientError } from '@repo/api-client';
 import { Button, Card, IconBox, NoticeBanner, TextField } from '../components/ui';
 import { apiClient } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
+import { useResponsiveLayout } from '../theme/responsive';
 import { colors, spacing } from '../theme/tokens';
 
 export function ForceChangePasswordScreen() {
   const user = useAuthStore((s) => s.user);
   const refreshToken = useAuthStore((s) => s.refreshToken);
   const clearSession = useAuthStore((s) => s.clearSession);
+  const insets = useSafeAreaInsets();
+  const { horizontalPadding, isTablet, scaleSize } = useResponsiveLayout();
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -45,7 +49,6 @@ export function ForceChangePasswordScreen() {
     setLoading(true);
     try {
       await apiClient.auth.changePassword(parsed.data);
-      // Password change revokes prior sessions; ask user to sign in cleanly with their new password
       await clearSession();
     } catch (error) {
       if (error instanceof ApiClientError) {
@@ -86,62 +89,78 @@ export function ForceChangePasswordScreen() {
   );
 
   return (
-    <ScrollView style={styles.root} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <View style={styles.container}>
-        <View style={styles.heroHeader}>
-          <IconBox icon="security" tone="warning" size="lg" />
-          <Text style={styles.title}>Password Update Required</Text>
-          <Text style={styles.subtitle}>
-            Welcome, {user?.fullName ?? 'Team Member'}. Set a personal password to unlock {APP_NAME}.
-          </Text>
+    <KeyboardAvoidingView
+      style={styles.root}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          {
+            paddingTop: Math.max(insets.top, 16) + spacing.md,
+            paddingBottom: Math.max(insets.bottom, 16) + spacing.md,
+            paddingLeft: Math.max(insets.left, horizontalPadding),
+            paddingRight: Math.max(insets.right, horizontalPadding),
+          },
+        ]}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={[styles.container, { maxWidth: isTablet ? 480 : 420 }]}>
+          <View style={styles.heroHeader}>
+            <IconBox icon="security" tone="warning" size="lg" />
+            <Text style={[styles.title, { fontSize: scaleSize(22) }]}>Password Update Required</Text>
+            <Text style={styles.subtitle}>
+              Welcome, {user?.fullName ?? 'Team Member'}. Set a personal password to unlock {APP_NAME}.
+            </Text>
+          </View>
+
+          <NoticeBanner
+            variant="warning"
+            icon="info-outline"
+            title="First-Login / Reset Policy"
+            message="Requires at least 8 characters with uppercase, lowercase, and a number. You will sign in again after updating."
+          />
+
+          <Card tone="primary" style={{ gap: spacing.md }}>
+            <TextField
+              label="Temporary / Current Password"
+              icon="vpn-key"
+              required
+              secureTextEntry={!showPasswords}
+              value={currentPassword}
+              onChangeText={setCurrentPassword}
+              error={fieldErrors.currentPassword}
+              rightElement={eyeToggle}
+            />
+            <TextField
+              label="New Password"
+              icon="lock-outline"
+              required
+              secureTextEntry={!showPasswords}
+              value={newPassword}
+              onChangeText={setNewPassword}
+              error={fieldErrors.newPassword}
+            />
+            <TextField
+              label="Confirm New Password"
+              icon="verified-user"
+              required
+              secureTextEntry={!showPasswords}
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              error={fieldErrors.confirmPassword}
+            />
+
+            {serverError ? (
+              <NoticeBanner variant="error" icon="error-outline" message={serverError} />
+            ) : null}
+
+            <Button label="Update Password & Continue" icon="check-circle" onPress={handleSubmit} loading={loading} />
+            <Button label="Sign Out" variant="secondary" icon="logout" onPress={handleLogout} />
+          </Card>
         </View>
-
-        <NoticeBanner
-          variant="warning"
-          icon="info-outline"
-          title="First-Login / Reset Policy"
-          message="Requires at least 8 characters with uppercase, lowercase, and a number. You will sign in again after updating."
-        />
-
-        <Card tone="primary" style={{ gap: spacing.md }}>
-          <TextField
-            label="Temporary / Current Password"
-            icon="vpn-key"
-            required
-            secureTextEntry={!showPasswords}
-            value={currentPassword}
-            onChangeText={setCurrentPassword}
-            error={fieldErrors.currentPassword}
-            rightElement={eyeToggle}
-          />
-          <TextField
-            label="New Password"
-            icon="lock-outline"
-            required
-            secureTextEntry={!showPasswords}
-            value={newPassword}
-            onChangeText={setNewPassword}
-            error={fieldErrors.newPassword}
-          />
-          <TextField
-            label="Confirm New Password"
-            icon="verified-user"
-            required
-            secureTextEntry={!showPasswords}
-            value={confirmPassword}
-            onChangeText={setConfirmPassword}
-            error={fieldErrors.confirmPassword}
-          />
-
-          {serverError ? (
-            <NoticeBanner variant="error" icon="error-outline" message={serverError} />
-          ) : null}
-
-          <Button label="Update Password & Continue" icon="check-circle" onPress={handleSubmit} loading={loading} />
-          <Button label="Sign Out" variant="secondary" icon="logout" onPress={handleLogout} />
-        </Card>
-      </View>
-    </ScrollView>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
@@ -153,12 +172,9 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     justifyContent: 'center',
-    padding: spacing.md,
-    paddingVertical: spacing.xl,
   },
   container: {
     width: '100%',
-    maxWidth: 420,
     alignSelf: 'center',
     gap: spacing.md,
   },
@@ -168,7 +184,6 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   title: {
-    fontSize: 22,
     fontWeight: '700',
     color: colors.onSurface,
     textAlign: 'center',

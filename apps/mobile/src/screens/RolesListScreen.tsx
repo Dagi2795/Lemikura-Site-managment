@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PERMISSION_KEYS } from '@repo/shared-types';
@@ -12,12 +12,16 @@ import {
   IconBox,
   ModalDialog,
   NoticeBanner,
+  ResponsiveContainer,
+  ResponsiveGrid,
+  ResponsiveScrollBody,
   SectionHeader,
   StateNotice,
   TextField,
 } from '../components/ui';
 import { apiClient } from '../lib/api';
 import { hasPermission, useAuthStore } from '../store/authStore';
+import { useResponsiveLayout } from '../theme/responsive';
 import { colors, radii, spacing } from '../theme/tokens';
 
 export function RolesListScreen({
@@ -28,6 +32,7 @@ export function RolesListScreen({
   const actor = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   const canCreate = hasPermission(actor, PERMISSION_KEYS.ROLES_CREATE);
+  const { twoColWhenTablet, sectionGap } = useResponsiveLayout();
 
   const [createVisible, setCreateVisible] = useState(false);
   const [name, setName] = useState('');
@@ -67,7 +72,7 @@ export function RolesListScreen({
   return (
     <View style={styles.root}>
       {canCreate ? (
-        <View style={styles.topActions}>
+        <ResponsiveContainer style={{ paddingTop: sectionGap }}>
           <Button
             label="Create Custom Role"
             icon="add-moderator"
@@ -76,11 +81,10 @@ export function RolesListScreen({
               setCreateVisible(true);
             }}
           />
-        </View>
+        </ResponsiveContainer>
       ) : null}
 
-      <ScrollView
-        contentContainerStyle={styles.list}
+      <ResponsiveScrollBody
         refreshControl={
           <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
         }
@@ -103,52 +107,55 @@ export function RolesListScreen({
         ) : roles.length === 0 ? (
           <StateNotice kind="empty" message="No roles found." />
         ) : (
-          roles.map((role) => (
-            <Pressable
-              key={role.id}
-              onPress={() => navigation.navigate('RoleDetail', { roleId: role.id })}
-            >
-              <Card tone={role.isSystem ? 'primary' : 'default'} style={{ gap: spacing.sm }}>
-                <View style={styles.rowBetween}>
-                  <View style={styles.titleGroup}>
-                    <IconBox
-                      icon={role.isSystem ? 'shield' : 'badge'}
-                      tone={role.isSystem ? 'warning' : 'primary'}
-                      size="md"
+          <ResponsiveGrid columns={twoColWhenTablet}>
+            {roles.map((role) => (
+              <Pressable
+                key={role.id}
+                style={{ flex: 1 }}
+                onPress={() => navigation.navigate('RoleDetail', { roleId: role.id })}
+              >
+                <Card tone={role.isSystem ? 'primary' : 'default'} style={{ flex: 1, gap: spacing.sm }}>
+                  <View style={styles.rowBetween}>
+                    <View style={styles.titleGroup}>
+                      <IconBox
+                        icon={role.isSystem ? 'shield' : 'badge'}
+                        tone={role.isSystem ? 'warning' : 'primary'}
+                        size="md"
+                      />
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={styles.name}>{role.name}</Text>
+                        <Text style={styles.desc} numberOfLines={2}>
+                          {role.description}
+                        </Text>
+                      </View>
+                    </View>
+                    <Badge
+                      label={role.isActive ? 'Active' : 'Disabled'}
+                      variant={role.isActive ? 'success' : 'error'}
+                      dot={role.isActive}
                     />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.name}>{role.name}</Text>
-                      <Text style={styles.desc} numberOfLines={2}>
-                        {role.description}
-                      </Text>
-                    </View>
                   </View>
-                  <Badge
-                    label={role.isActive ? 'Active' : 'Disabled'}
-                    variant={role.isActive ? 'success' : 'error'}
-                    dot={role.isActive}
-                  />
-                </View>
 
-                <View style={styles.footerRow}>
-                  <View style={styles.statPills}>
-                    {role.isSystem ? <Badge label="Protected" variant="warning" /> : null}
-                    <View style={styles.statChip}>
-                      <MaterialIcons name="verified-user" size={13} color={colors.secondary} />
-                      <Text style={styles.statText}>{role.permissionCodes.length} permissions</Text>
+                  <View style={styles.footerRow}>
+                    <View style={styles.statPills}>
+                      {role.isSystem ? <Badge label="Protected" variant="warning" /> : null}
+                      <View style={styles.statChip}>
+                        <MaterialIcons name="verified-user" size={13} color={colors.secondary} />
+                        <Text style={styles.statText}>{role.permissionCodes.length} permissions</Text>
+                      </View>
+                      <View style={styles.statChip}>
+                        <MaterialIcons name="group" size={13} color={colors.onSurfaceVariant} />
+                        <Text style={styles.statText}>{role.userCount} user(s)</Text>
+                      </View>
                     </View>
-                    <View style={styles.statChip}>
-                      <MaterialIcons name="group" size={13} color={colors.onSurfaceVariant} />
-                      <Text style={styles.statText}>{role.userCount} user(s)</Text>
-                    </View>
+                    <MaterialIcons name="chevron-right" size={18} color={colors.outline} />
                   </View>
-                  <MaterialIcons name="chevron-right" size={18} color={colors.outline} />
-                </View>
-              </Card>
-            </Pressable>
-          ))
+                </Card>
+              </Pressable>
+            ))}
+          </ResponsiveGrid>
         )}
-      </ScrollView>
+      </ResponsiveScrollBody>
 
       <ModalDialog
         visible={createVisible}
@@ -187,10 +194,8 @@ export function RolesListScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  topActions: { paddingHorizontal: spacing.md, paddingTop: spacing.md },
-  list: { padding: spacing.md, gap: spacing.sm, paddingBottom: spacing.xl },
   rowBetween: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
-  titleGroup: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
+  titleGroup: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 },
   name: { fontSize: 15, fontWeight: '700', color: colors.onSurface },
   desc: { fontSize: 12, color: colors.onSurfaceVariant, marginTop: 2 },
   footerRow: {
@@ -200,6 +205,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xs,
     borderTopWidth: 1,
     borderTopColor: colors.surfaceContainer,
+    marginTop: 'auto',
   },
   statPills: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, flex: 1 },
   statChip: {

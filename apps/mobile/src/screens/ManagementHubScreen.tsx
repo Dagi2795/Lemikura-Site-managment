@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { DEFAULT_SUB_CITY, PERMISSION_KEYS } from '@repo/shared-types';
 import {
@@ -7,11 +7,14 @@ import {
   Card,
   IconBox,
   NoticeBanner,
+  ResponsiveGrid,
+  ResponsiveScrollBody,
   SafeTopHeader,
   SectionHeader,
   type Tone,
 } from '../components/ui';
 import { hasPermission, useAuthStore } from '../store/authStore';
+import { useResponsiveLayout } from '../theme/responsive';
 import { cardShadow, colors, radii, spacing } from '../theme/tokens';
 
 export function ManagementHubScreen({
@@ -21,6 +24,7 @@ export function ManagementHubScreen({
 }) {
   const user = useAuthStore((s) => s.user);
   const primaryRole = user?.roles[0]?.name ?? 'Administrator';
+  const { twoColWhenTablet } = useResponsiveLayout();
 
   const modules: {
     title: string;
@@ -81,12 +85,12 @@ export function ManagementHubScreen({
         rightElement={<Badge label={primaryRole} variant="primary" />}
       />
 
-      <ScrollView contentContainerStyle={styles.body}>
+      <ResponsiveScrollBody>
         <View style={[styles.heroCard, cardShadow]}>
           <View style={styles.heroIconWrap}>
             <MaterialIcons name="shield" size={24} color="#FFFFFF" />
           </View>
-          <View style={{ flex: 1, gap: 2 }}>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <Text style={styles.heroTitle}>Governance &amp; RBAC</Text>
             <Text style={styles.heroSub}>
               {visibleModules.length} enabled module(s) · Permission-enforced by backend
@@ -96,25 +100,31 @@ export function ManagementHubScreen({
 
         <SectionHeader title="Administration Modules" count={visibleModules.length} />
 
-        {visibleModules.map((mod) => (
-          <Pressable key={mod.route} onPress={() => navigation.navigate(mod.route)}>
-            <Card style={styles.moduleCard}>
-              <View style={styles.moduleLeft}>
-                <IconBox icon={mod.icon} tone={mod.tone} size="lg" />
-                <View style={{ flex: 1, gap: 3 }}>
-                  <View style={styles.titleRow}>
-                    <Text style={styles.modTitle}>{mod.title}</Text>
-                    <Badge label={mod.tag} variant={mod.tone === 'secondary' ? 'primary' : mod.tone} />
+        <ResponsiveGrid columns={twoColWhenTablet}>
+          {visibleModules.map((mod) => (
+            <Pressable
+              key={mod.route}
+              style={{ flex: 1 }}
+              onPress={() => navigation.navigate(mod.route)}
+            >
+              <Card style={[styles.moduleCard, { flex: 1 }]}>
+                <View style={styles.moduleLeft}>
+                  <IconBox icon={mod.icon} tone={mod.tone} size="lg" />
+                  <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                    <View style={styles.titleRow}>
+                      <Text style={styles.modTitle}>{mod.title}</Text>
+                      <Badge label={mod.tag} variant={mod.tone === 'secondary' ? 'primary' : mod.tone} />
+                    </View>
+                    <Text style={styles.modSub}>{mod.subtitle}</Text>
                   </View>
-                  <Text style={styles.modSub}>{mod.subtitle}</Text>
                 </View>
-              </View>
-              <View style={styles.chevronCircle}>
-                <MaterialIcons name="chevron-right" size={20} color={colors.primary} />
-              </View>
-            </Card>
-          </Pressable>
-        ))}
+                <View style={styles.chevronCircle}>
+                  <MaterialIcons name="chevron-right" size={20} color={colors.primary} />
+                </View>
+              </Card>
+            </Pressable>
+          ))}
+        </ResponsiveGrid>
 
         <NoticeBanner
           variant="warning"
@@ -122,14 +132,13 @@ export function ManagementHubScreen({
           title="Super Admin Role Protected"
           message="System-level Super Admin permissions cannot be disabled or deleted to prevent administrative lockout."
         />
-      </ScrollView>
+      </ResponsiveScrollBody>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  body: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
   heroCard: {
     backgroundColor: colors.primary,
     borderRadius: radii.md,
@@ -154,7 +163,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  moduleLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1 },
+  moduleLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flex: 1, minWidth: 0 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   modTitle: { fontSize: 15, fontWeight: '700', color: colors.onSurface },
   modSub: { fontSize: 12, color: colors.onSurfaceVariant, lineHeight: 17 },
@@ -165,5 +174,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primaryContainer,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
 });

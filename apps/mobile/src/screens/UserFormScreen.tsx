@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -13,12 +13,15 @@ import {
   Card,
   ModalDialog,
   NoticeBanner,
+  ResponsiveGrid,
+  ResponsiveScrollBody,
   StateNotice,
   TextField,
 } from '../components/ui';
 import { apiClient } from '../lib/api';
 import type { RootStackParamList } from '../navigation/types';
 import { hasPermission, useAuthStore } from '../store/authStore';
+import { useResponsiveLayout } from '../theme/responsive';
 import { colors, radii, spacing } from '../theme/tokens';
 
 export function UserFormScreen({
@@ -28,6 +31,7 @@ export function UserFormScreen({
   const { mode, userId } = route.params;
   const actor = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
+  const { twoColWhenTablet } = useResponsiveLayout();
 
   const canAssignRoles = hasPermission(actor, PERMISSION_KEYS.USERS_ASSIGN_ROLES);
   const canDeactivate = hasPermission(actor, PERMISSION_KEYS.USERS_DEACTIVATE);
@@ -126,9 +130,9 @@ export function UserFormScreen({
   if (mode === 'edit' && userQuery.isLoading) {
     return (
       <View style={styles.root}>
-        <View style={{ padding: spacing.md }}>
+        <ResponsiveScrollBody form>
           <StateNotice kind="loading" message="Loading user account..." />
-        </View>
+        </ResponsiveScrollBody>
       </View>
     );
   }
@@ -136,14 +140,17 @@ export function UserFormScreen({
   const roles = (rolesQuery.data ?? []).filter((r) => r.isActive);
 
   return (
-    <View style={styles.root}>
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+    <KeyboardAvoidingView
+      style={styles.root}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ResponsiveScrollBody form keyboardShouldPersistTaps="handled">
         {mode === 'edit' && userQuery.data ? (
           <Card tone="primary" style={styles.userBanner}>
             <Avatar name={fullName || userQuery.data.fullName} size="md" variant="primary" />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.bannerName}>{userQuery.data.fullName}</Text>
-              <Text style={styles.bannerMeta}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.bannerName} numberOfLines={1}>{userQuery.data.fullName}</Text>
+              <Text style={styles.bannerMeta} numberOfLines={1}>
                 {[userQuery.data.email, userQuery.data.phoneE164].filter(Boolean).join(' · ')}
               </Text>
             </View>
@@ -186,7 +193,7 @@ export function UserFormScreen({
 
           {mode === 'edit' && canDeactivate ? (
             <View style={styles.switchRow}>
-              <View style={{ flex: 1 }}>
+              <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.switchLabel}>Account Active</Text>
                 <Text style={styles.switchSub}>
                   Deactivating immediately revokes active mobile sessions.
@@ -207,27 +214,29 @@ export function UserFormScreen({
             <Text style={styles.sectionLabel}>Assigned Roles</Text>
             <Badge label={`${selectedRoleIds.length} selected`} variant="primary" />
           </View>
-          {roles.map((role) => {
-            const checked = selectedRoleIds.includes(role.id);
-            return (
-              <Pressable
-                key={role.id}
-                disabled={mode === 'edit' && !canAssignRoles}
-                onPress={() => toggleRole(role.id)}
-                style={[styles.roleOption, checked ? styles.roleOptionChecked : null]}
-              >
-                <MaterialIcons
-                  name={checked ? 'check-circle' : 'radio-button-unchecked'}
-                  size={22}
-                  color={checked ? colors.primary : colors.outline}
-                />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.roleName}>{role.name}</Text>
-                  <Text style={styles.roleDesc}>{role.description}</Text>
-                </View>
-              </Pressable>
-            );
-          })}
+          <ResponsiveGrid columns={twoColWhenTablet} gap={spacing.xs}>
+            {roles.map((role) => {
+              const checked = selectedRoleIds.includes(role.id);
+              return (
+                <Pressable
+                  key={role.id}
+                  disabled={mode === 'edit' && !canAssignRoles}
+                  onPress={() => toggleRole(role.id)}
+                  style={[styles.roleOption, checked ? styles.roleOptionChecked : null]}
+                >
+                  <MaterialIcons
+                    name={checked ? 'check-circle' : 'radio-button-unchecked'}
+                    size={22}
+                    color={checked ? colors.primary : colors.outline}
+                  />
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={styles.roleName}>{role.name}</Text>
+                    <Text style={styles.roleDesc}>{role.description}</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </ResponsiveGrid>
 
           {errorMsg ? (
             <NoticeBanner variant="error" icon="error-outline" message={errorMsg} />
@@ -258,7 +267,7 @@ export function UserFormScreen({
             />
           </Card>
         ) : null}
-      </ScrollView>
+      </ResponsiveScrollBody>
 
       <ModalDialog
         visible={Boolean(tempPasswordModal)}
@@ -291,13 +300,12 @@ export function UserFormScreen({
           </Text>
         </View>
       </ModalDialog>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  body: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
   userBanner: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   bannerName: { fontSize: 16, fontWeight: '700', color: colors.onSurface },
   bannerMeta: { fontSize: 12, color: colors.onSurfaceVariant },
@@ -315,6 +323,7 @@ const styles = StyleSheet.create({
   sectionLabel: { fontSize: 14, fontWeight: '700', color: colors.primary },
   roleHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   roleOption: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,

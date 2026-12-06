@@ -12,6 +12,9 @@ import {
   ModalDialog,
   NoticeBanner,
   PagerBar,
+  ResponsiveContainer,
+  ResponsiveGrid,
+  ResponsiveScrollBody,
   SafeTopHeader,
   SearchBar,
   StateNotice,
@@ -23,6 +26,7 @@ import {
   downloadVisitExportToDevice,
 } from '../lib/api';
 import { hasPermission, useAuthStore } from '../store/authStore';
+import { useResponsiveLayout } from '../theme/responsive';
 import { colors, radii, spacing } from '../theme/tokens';
 
 export function ReportsHistoryScreen({
@@ -33,6 +37,7 @@ export function ReportsHistoryScreen({
   const user = useAuthStore((s) => s.user);
   const canReadAll = hasPermission(user, PERMISSION_KEYS.VISITS_READ_ALL);
   const canExport = hasPermission(user, PERMISSION_KEYS.EXPORTS_CREATE);
+  const { twoColWhenTablet, sectionGap } = useResponsiveLayout();
 
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<VisitStatus | undefined>(undefined);
@@ -113,7 +118,7 @@ export function ReportsHistoryScreen({
         }
       />
 
-      <View style={styles.filterSection}>
+      <ResponsiveContainer style={{ paddingTop: sectionGap, gap: spacing.sm }}>
         <SearchBar
           value={search}
           onChangeText={(v) => {
@@ -169,10 +174,9 @@ export function ReportsHistoryScreen({
             message={exportFeedback.text}
           />
         ) : null}
-      </View>
+      </ResponsiveContainer>
 
-      <ScrollView
-        contentContainerStyle={styles.list}
+      <ResponsiveScrollBody
         refreshControl={
           <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
         }
@@ -185,58 +189,61 @@ export function ReportsHistoryScreen({
           <StateNotice kind="empty" message="No reports matched the selected filters." />
         ) : (
           <>
-            {items.map((visit) => (
-              <Pressable
-                key={visit.id}
-                onPress={() => navigation.navigate('VisitDetail', { visitId: visit.id })}
-              >
-                <Card
-                  accentBorder={visit.status === 'in_progress'}
-                  style={{ gap: spacing.sm }}
+            <ResponsiveGrid columns={twoColWhenTablet}>
+              {items.map((visit) => (
+                <Pressable
+                  key={visit.id}
+                  style={{ flex: 1 }}
+                  onPress={() => navigation.navigate('VisitDetail', { visitId: visit.id })}
                 >
-                  <View style={styles.rowBetween}>
-                    <View style={styles.personRow}>
-                      <Avatar
-                        name={visit.employeeName}
-                        size="sm"
-                        variant={visit.status === 'in_progress' ? 'accent' : 'soft'}
-                      />
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.cardTitle} numberOfLines={1}>
-                          {visit.siteName}
-                        </Text>
-                        <Text style={styles.empText} numberOfLines={1}>
-                          {visit.employeeName}
-                        </Text>
+                  <Card
+                    accentBorder={visit.status === 'in_progress'}
+                    style={{ flex: 1, gap: spacing.sm }}
+                  >
+                    <View style={styles.rowBetween}>
+                      <View style={styles.personRow}>
+                        <Avatar
+                          name={visit.employeeName}
+                          size="sm"
+                          variant={visit.status === 'in_progress' ? 'accent' : 'soft'}
+                        />
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text style={styles.cardTitle} numberOfLines={1}>
+                            {visit.siteName}
+                          </Text>
+                          <Text style={styles.empText} numberOfLines={1}>
+                            {visit.employeeName}
+                          </Text>
+                        </View>
+                      </View>
+                      <VisitStatusBadge status={visit.status} />
+                    </View>
+
+                    <View style={styles.metaStrip}>
+                      <View style={styles.metaItem}>
+                        <MaterialIcons name="confirmation-number" size={14} color={colors.secondary} />
+                        <Text style={styles.metaMono} numberOfLines={1}>{visit.permitNumber}</Text>
+                      </View>
+                      <View style={styles.metaItem}>
+                        <MaterialIcons name="place" size={14} color={colors.onSurfaceVariant} />
+                        <Text style={styles.metaText}>Woreda {visit.woreda}</Text>
                       </View>
                     </View>
-                    <VisitStatusBadge status={visit.status} />
-                  </View>
 
-                  <View style={styles.metaStrip}>
-                    <View style={styles.metaItem}>
-                      <MaterialIcons name="confirmation-number" size={14} color={colors.secondary} />
-                      <Text style={styles.metaMono}>{visit.permitNumber}</Text>
+                    <View style={styles.rowBetween}>
+                      <View style={[styles.metaItem, { flex: 1, minWidth: 0 }]}>
+                        <MaterialIcons name="calendar-today" size={13} color={colors.onSurfaceVariant} />
+                        <Text style={[styles.metaText, { flexShrink: 1 }]} numberOfLines={1}>
+                          {formatAddisAbabaDateTime(visit.startedAt)} ·{' '}
+                          {formatDuration(visit.startedAt, visit.finishedAt)}
+                        </Text>
+                      </View>
+                      <MaterialIcons name="chevron-right" size={18} color={colors.outline} />
                     </View>
-                    <View style={styles.metaItem}>
-                      <MaterialIcons name="place" size={14} color={colors.onSurfaceVariant} />
-                      <Text style={styles.metaText}>Woreda {visit.woreda}</Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.rowBetween}>
-                    <View style={styles.metaItem}>
-                      <MaterialIcons name="calendar-today" size={13} color={colors.onSurfaceVariant} />
-                      <Text style={styles.metaText}>
-                        {formatAddisAbabaDateTime(visit.startedAt)} ·{' '}
-                        {formatDuration(visit.startedAt, visit.finishedAt)}
-                      </Text>
-                    </View>
-                    <MaterialIcons name="chevron-right" size={18} color={colors.outline} />
-                  </View>
-                </Card>
-              </Pressable>
-            ))}
+                  </Card>
+                </Pressable>
+              ))}
+            </ResponsiveGrid>
 
             <PagerBar
               page={page}
@@ -246,7 +253,7 @@ export function ReportsHistoryScreen({
             />
           </>
         )}
-      </ScrollView>
+      </ResponsiveScrollBody>
 
       <ModalDialog
         visible={exportModalOpen}
@@ -288,11 +295,9 @@ export function ReportsHistoryScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  filterSection: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.sm },
   chips: { gap: spacing.xs, paddingVertical: 2 },
-  list: { padding: spacing.md, gap: spacing.sm, paddingBottom: spacing.xl },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  personRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+  personRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
   cardTitle: { fontSize: 15, fontWeight: '700', color: colors.onSurface },
   empText: { fontSize: 12, fontWeight: '600', color: colors.secondary },
   metaStrip: {
@@ -307,7 +312,7 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     gap: 8,
   },
-  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 0 },
   metaMono: { fontSize: 12, fontWeight: '600', color: colors.onSurface, fontVariant: ['tabular-nums'] },
   metaText: { fontSize: 12, color: colors.onSurfaceVariant, fontVariant: ['tabular-nums'] },
 });

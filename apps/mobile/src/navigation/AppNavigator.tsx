@@ -26,30 +26,37 @@ import { UsersListScreen } from '../screens/UsersListScreen';
 import { VisitDetailScreen } from '../screens/VisitDetailScreen';
 import type { RootStackParamList } from './types';
 import { colors } from '../theme/tokens';
+import { useResponsiveLayout } from '../theme/responsive';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator();
 
 function useTabBarScreenOptions() {
   const insets = useSafeAreaInsets();
+  const { isCompact, isTablet } = useResponsiveLayout();
   const bottomPad = Math.max(insets.bottom, 8);
 
   return {
     headerShown: false,
     tabBarActiveTintColor: colors.primary,
     tabBarInactiveTintColor: colors.onSurfaceVariant,
+    tabBarLabelPosition: (isTablet ? 'beside-icon' : 'below-icon') as 'beside-icon' | 'below-icon',
     tabBarLabelStyle: {
-      fontSize: 11,
+      fontSize: isCompact ? 10 : isTablet ? 13 : 11,
       fontWeight: '600' as const,
-      marginTop: 2,
+      marginTop: isTablet ? 0 : 2,
     },
+    tabBarItemStyle: isTablet ? { maxWidth: 170 } : undefined,
     tabBarStyle: {
       backgroundColor: colors.surfaceLowest,
       borderTopColor: colors.outlineVariant,
       borderTopWidth: 1,
-      height: 60 + bottomPad,
+      height: (isTablet ? 62 : 60) + bottomPad,
       paddingTop: 7,
       paddingBottom: bottomPad,
+      paddingLeft: insets.left,
+      paddingRight: insets.right,
+      justifyContent: isTablet ? ('center' as const) : undefined,
     },
   };
 }

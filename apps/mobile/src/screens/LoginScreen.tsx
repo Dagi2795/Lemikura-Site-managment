@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { APP_NAME, DEFAULT_SUB_CITY } from '@repo/shared-types';
 import { loginSchema } from '@repo/validation';
@@ -15,10 +16,13 @@ import { ApiClientError } from '@repo/api-client';
 import { Badge, Button, Card, NoticeBanner, TextField } from '../components/ui';
 import { API_BASE_URL, apiClient } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
+import { useResponsiveLayout } from '../theme/responsive';
 import { cardShadow, colors, radii, spacing } from '../theme/tokens';
 
 export function LoginScreen() {
   const setSession = useAuthStore((s) => s.setSession);
+  const insets = useSafeAreaInsets();
+  const { horizontalPadding, isTablet, isLandscape, scaleSize } = useResponsiveLayout();
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -63,18 +67,31 @@ export function LoginScreen() {
       style={styles.root}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={styles.topBackdrop} />
+      <View
+        style={[
+          styles.topBackdrop,
+          { height: isLandscape && !isTablet ? 140 : isTablet ? 260 : 220 },
+        ]}
+      />
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          {
+            paddingTop: Math.max(insets.top, 16) + spacing.md,
+            paddingBottom: Math.max(insets.bottom, 16) + spacing.md,
+            paddingLeft: Math.max(insets.left, horizontalPadding),
+            paddingRight: Math.max(insets.right, horizontalPadding),
+          },
+        ]}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.container}>
+        <View style={[styles.container, { maxWidth: isTablet ? 440 : 400 }]}>
           <View style={styles.brandHeader}>
             <View style={[styles.brandBadge, cardShadow]}>
               <MaterialIcons name="domain-verification" size={30} color={colors.onPrimary} />
             </View>
             <Badge label={`${DEFAULT_SUB_CITY} Sub-City`} variant="primary" />
-            <Text style={styles.brandTitle}>{APP_NAME}</Text>
+            <Text style={[styles.brandTitle, { fontSize: scaleSize(25) }]}>{APP_NAME}</Text>
             <Text style={styles.brandSubtitle}>
               Field inspection &amp; permit governance portal
             </Text>
@@ -153,7 +170,6 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    height: 220,
     backgroundColor: colors.primaryContainer,
     borderBottomLeftRadius: 32,
     borderBottomRightRadius: 32,
@@ -161,12 +177,9 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xl,
   },
   container: {
     width: '100%',
-    maxWidth: 400,
     alignSelf: 'center',
     gap: spacing.lg,
   },
@@ -184,7 +197,6 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   brandTitle: {
-    fontSize: 25,
     fontWeight: '700',
     color: colors.primary,
     letterSpacing: -0.4,

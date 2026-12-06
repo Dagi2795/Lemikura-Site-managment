@@ -1,11 +1,21 @@
 import React, { useMemo } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Card, IconBox, NoticeBanner, StateNotice } from '../components/ui';
+import {
+  Badge,
+  Card,
+  IconBox,
+  NoticeBanner,
+  ResponsiveGrid,
+  ResponsiveScrollBody,
+  StateNotice,
+} from '../components/ui';
 import { apiClient } from '../lib/api';
+import { useResponsiveLayout } from '../theme/responsive';
 import { colors, radii, spacing } from '../theme/tokens';
 
 export function PermissionsCatalogScreen() {
+  const { twoColWhenTablet } = useResponsiveLayout();
   const query = useQuery({
     queryKey: ['permissions', 'catalog'],
     queryFn: () => apiClient.permissions.list(),
@@ -22,54 +32,55 @@ export function PermissionsCatalogScreen() {
   }, [query.data]);
 
   return (
-    <ScrollView
-      style={styles.root}
-      contentContainerStyle={styles.body}
-      refreshControl={
-        <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
-      }
-    >
-      <NoticeBanner
-        variant="info"
-        icon="verified-user"
-        title="Read-Only Permission Catalog"
-        message="Permission keys are source-controlled and seeded by the backend. Custom permissions cannot be created from the UI."
-      />
+    <View style={styles.root}>
+      <ResponsiveScrollBody
+        refreshControl={
+          <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
+        }
+      >
+        <NoticeBanner
+          variant="info"
+          icon="verified-user"
+          title="Read-Only Permission Catalog"
+          message="Permission keys are source-controlled and seeded by the backend. Custom permissions cannot be created from the UI."
+        />
 
-      {query.isLoading ? (
-        <StateNotice kind="loading" message="Loading permission catalog..." />
-      ) : query.isError ? (
-        <StateNotice kind="error" message="Failed to load permissions." onRetry={() => void query.refetch()} />
-      ) : (
-        grouped.map(([category, items]) => (
-          <Card key={category} style={{ gap: spacing.sm }}>
-            <View style={styles.rowBetween}>
-              <View style={styles.catLeft}>
-                <IconBox icon="lock-open" tone="primary" size="sm" />
-                <Text style={styles.category}>{category}</Text>
-              </View>
-              <Badge label={`${items.length} keys`} variant="primary" />
-            </View>
-            {items.map((item) => (
-              <View key={item.id} style={styles.item}>
-                <View style={styles.codePill}>
-                  <Text style={styles.code}>{item.code}</Text>
+        {query.isLoading ? (
+          <StateNotice kind="loading" message="Loading permission catalog..." />
+        ) : query.isError ? (
+          <StateNotice kind="error" message="Failed to load permissions." onRetry={() => void query.refetch()} />
+        ) : (
+          <ResponsiveGrid columns={twoColWhenTablet}>
+            {grouped.map(([category, items]) => (
+              <Card key={category} style={{ flex: 1, gap: spacing.sm }}>
+                <View style={styles.rowBetween}>
+                  <View style={styles.catLeft}>
+                    <IconBox icon="lock-open" tone="primary" size="sm" />
+                    <Text style={styles.category}>{category}</Text>
+                  </View>
+                  <Badge label={`${items.length} keys`} variant="primary" />
                 </View>
-                <Text style={styles.desc}>{item.description}</Text>
-              </View>
+                {items.map((item) => (
+                  <View key={item.id} style={styles.item}>
+                    <View style={styles.codePill}>
+                      <Text style={styles.code}>{item.code}</Text>
+                    </View>
+                    <Text style={styles.desc}>{item.description}</Text>
+                  </View>
+                ))}
+              </Card>
             ))}
-          </Card>
-        ))
-      )}
-    </ScrollView>
+          </ResponsiveGrid>
+        )}
+      </ResponsiveScrollBody>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  body: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  catLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  catLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
   category: { fontSize: 15, fontWeight: '700', color: colors.primary },
   item: {
     paddingTop: spacing.sm,

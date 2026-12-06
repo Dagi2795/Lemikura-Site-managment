@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -16,12 +16,14 @@ import {
   InfoRow,
   ModalDialog,
   NoticeBanner,
+  ResponsiveScrollBody,
   StateNotice,
   TextField,
   VisitStatusBadge,
 } from '../components/ui';
 import { apiClient } from '../lib/api';
 import type { RootStackParamList } from '../navigation/types';
+import { useResponsiveLayout } from '../theme/responsive';
 import { cardShadow, colors, radii, spacing } from '../theme/tokens';
 
 export function ActiveVisitScreen({
@@ -30,6 +32,7 @@ export function ActiveVisitScreen({
 }: NativeStackScreenProps<RootStackParamList, 'ActiveVisit'>) {
   const { visitId } = route.params;
   const queryClient = useQueryClient();
+  const { scaleSize } = useResponsiveLayout();
   const [nowMs, setNowMs] = useState(Date.now());
   const [finishVisible, setFinishVisible] = useState(false);
   const [cancelVisible, setCancelVisible] = useState(false);
@@ -89,9 +92,9 @@ export function ActiveVisitScreen({
   if (visitQuery.isLoading) {
     return (
       <View style={styles.root}>
-        <View style={{ padding: spacing.md }}>
+        <ResponsiveScrollBody form>
           <StateNotice kind="loading" message="Loading active site visit..." />
-        </View>
+        </ResponsiveScrollBody>
       </View>
     );
   }
@@ -99,13 +102,13 @@ export function ActiveVisitScreen({
   if (visitQuery.isError || !visitQuery.data) {
     return (
       <View style={styles.root}>
-        <View style={{ padding: spacing.md }}>
+        <ResponsiveScrollBody form>
           <StateNotice
             kind="error"
             message="Failed to load active site visit."
             onRetry={() => void visitQuery.refetch()}
           />
-        </View>
+        </ResponsiveScrollBody>
       </View>
     );
   }
@@ -114,7 +117,7 @@ export function ActiveVisitScreen({
 
   return (
     <View style={styles.root}>
-      <ScrollView contentContainerStyle={styles.body}>
+      <ResponsiveScrollBody form>
         <View style={[styles.timerBanner, cardShadow]}>
           <View style={styles.bannerTop}>
             <View style={styles.livePill}>
@@ -125,7 +128,9 @@ export function ActiveVisitScreen({
           </View>
 
           <Text style={styles.timerLabel}>Elapsed Visit Duration</Text>
-          <Text style={styles.timerClock}>{formatElapsedTimer(visit.startedAt, nowMs)}</Text>
+          <Text style={[styles.timerClock, { fontSize: scaleSize(34) }]}>
+            {formatElapsedTimer(visit.startedAt, nowMs)}
+          </Text>
 
           <View style={styles.startedPill}>
             <Text style={styles.timerSub}>Started {formatAddisAbabaDateTime(visit.startedAt)}</Text>
@@ -186,7 +191,7 @@ export function ActiveVisitScreen({
             />
           </View>
         ) : null}
-      </ScrollView>
+      </ResponsiveScrollBody>
 
       <ModalDialog
         visible={finishVisible}
@@ -261,7 +266,6 @@ export function ActiveVisitScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  body: { padding: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
   timerBanner: {
     backgroundColor: colors.primary,
     borderRadius: radii.lg,
@@ -289,7 +293,6 @@ const styles = StyleSheet.create({
   livePillText: { fontSize: 11, fontWeight: '700', color: '#FFFFFF', letterSpacing: 0.6 },
   timerLabel: { fontSize: 12, fontWeight: '600', color: '#C7D2FE' },
   timerClock: {
-    fontSize: 34,
     fontWeight: '700',
     color: '#FFFFFF',
     fontVariant: ['tabular-nums'],
@@ -301,7 +304,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 5,
   },
-  timerSub: { fontSize: 12, fontWeight: '600', color: '#E0E7FF' },
+  timerSub: { fontSize: 12, fontWeight: '600', color: '#E0E7FF', textAlign: 'center' },
   cardHeader: {
     paddingBottom: spacing.sm,
     borderBottomWidth: 1,

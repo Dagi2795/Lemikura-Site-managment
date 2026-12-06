@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { PERMISSION_KEYS } from '@repo/shared-types';
@@ -9,12 +9,16 @@ import {
   Button,
   Card,
   Chip,
+  ResponsiveContainer,
+  ResponsiveGrid,
+  ResponsiveScrollBody,
   SearchBar,
   SectionHeader,
   StateNotice,
 } from '../components/ui';
 import { apiClient } from '../lib/api';
 import { hasPermission, useAuthStore } from '../store/authStore';
+import { useResponsiveLayout } from '../theme/responsive';
 import { colors, spacing } from '../theme/tokens';
 
 type ActiveFilter = 'all' | 'active' | 'disabled';
@@ -26,6 +30,7 @@ export function UsersListScreen({
 }) {
   const actor = useAuthStore((s) => s.user);
   const canCreate = hasPermission(actor, PERMISSION_KEYS.USERS_CREATE);
+  const { twoColWhenTablet, sectionGap } = useResponsiveLayout();
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<ActiveFilter>('all');
 
@@ -48,7 +53,7 @@ export function UsersListScreen({
 
   return (
     <View style={styles.root}>
-      <View style={styles.topBar}>
+      <ResponsiveContainer style={{ paddingTop: sectionGap, gap: spacing.sm }}>
         <SearchBar
           value={search}
           onChangeText={setSearch}
@@ -73,10 +78,9 @@ export function UsersListScreen({
             />
           ) : null}
         </View>
-      </View>
+      </ResponsiveContainer>
 
-      <ScrollView
-        contentContainerStyle={styles.list}
+      <ResponsiveScrollBody
         refreshControl={
           <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
         }
@@ -92,52 +96,54 @@ export function UsersListScreen({
         ) : users.length === 0 ? (
           <StateNotice kind="empty" message="No user accounts matched your search." />
         ) : (
-          users.map((u) => (
-            <Pressable
-              key={u.id}
-              onPress={() => navigation.navigate('UserForm', { mode: 'edit', userId: u.id })}
-            >
-              <Card style={{ gap: spacing.sm }}>
-                <View style={styles.rowBetween}>
-                  <View style={styles.userLeft}>
-                    <Avatar name={u.fullName} size="md" variant={u.active ? 'soft' : 'accent'} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.name}>{u.fullName}</Text>
-                      <Text style={styles.identity} numberOfLines={1}>
-                        {[u.email, u.phoneE164].filter(Boolean).join(' · ') || 'No contact'}
-                      </Text>
+          <ResponsiveGrid columns={twoColWhenTablet}>
+            {users.map((u) => (
+              <Pressable
+                key={u.id}
+                style={{ flex: 1 }}
+                onPress={() => navigation.navigate('UserForm', { mode: 'edit', userId: u.id })}
+              >
+                <Card style={{ flex: 1, gap: spacing.sm }}>
+                  <View style={styles.rowBetween}>
+                    <View style={styles.userLeft}>
+                      <Avatar name={u.fullName} size="md" variant={u.active ? 'soft' : 'accent'} />
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={styles.name} numberOfLines={1}>{u.fullName}</Text>
+                        <Text style={styles.identity} numberOfLines={1}>
+                          {[u.email, u.phoneE164].filter(Boolean).join(' · ') || 'No contact'}
+                        </Text>
+                      </View>
                     </View>
+                    <Badge
+                      label={u.active ? 'Active' : 'Disabled'}
+                      variant={u.active ? 'success' : 'error'}
+                      dot={u.active}
+                    />
                   </View>
-                  <Badge
-                    label={u.active ? 'Active' : 'Disabled'}
-                    variant={u.active ? 'success' : 'error'}
-                    dot={u.active}
-                  />
-                </View>
 
-                <View style={styles.rowBetween}>
-                  <View style={styles.roleBadges}>
-                    {u.roles.map((r) => (
-                      <Badge key={r.id} label={r.name} variant="primary" />
-                    ))}
-                    {u.mustChangePassword ? (
-                      <Badge label="Reset Required" variant="warning" />
-                    ) : null}
+                  <View style={styles.rowBetween}>
+                    <View style={styles.roleBadges}>
+                      {u.roles.map((r) => (
+                        <Badge key={r.id} label={r.name} variant="primary" />
+                      ))}
+                      {u.mustChangePassword ? (
+                        <Badge label="Reset Required" variant="warning" />
+                      ) : null}
+                    </View>
+                    <MaterialIcons name="chevron-right" size={18} color={colors.outline} />
                   </View>
-                  <MaterialIcons name="chevron-right" size={18} color={colors.outline} />
-                </View>
-              </Card>
-            </Pressable>
-          ))
+                </Card>
+              </Pressable>
+            ))}
+          </ResponsiveGrid>
         )}
-      </ScrollView>
+      </ResponsiveScrollBody>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  topBar: { paddingHorizontal: spacing.md, paddingTop: spacing.md, gap: spacing.sm },
   filterRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -145,11 +151,10 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     flexWrap: 'wrap',
   },
-  chips: { flexDirection: 'row', gap: spacing.xs },
-  list: { padding: spacing.md, gap: spacing.sm, paddingBottom: spacing.xl },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  userLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
+  userLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
   name: { fontSize: 15, fontWeight: '700', color: colors.onSurface },
   identity: { fontSize: 12, color: colors.onSurfaceVariant },
-  roleBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, flex: 1 },
+  roleBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, flex: 1, minWidth: 0 },
 });
