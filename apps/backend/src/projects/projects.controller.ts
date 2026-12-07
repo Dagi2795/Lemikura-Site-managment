@@ -1,7 +1,12 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { PERMISSION_KEYS } from '@repo/shared-types';
-import { createProjectSchema, projectFilterSchema } from '@repo/validation';
+import {
+  createProjectSchema,
+  projectFilterSchema,
+  renameProjectStepSchema,
+  updateProjectSchema,
+} from '@repo/validation';
 import {
   CurrentUser,
   RequirePermissions,
@@ -39,5 +44,28 @@ export class ProjectsController {
     @CurrentUser() actor: AuthenticatedRequestUser,
   ) {
     return this.projectsService.create(body, actor);
+  }
+
+  @Patch(':id')
+  @RequirePermissions(PERMISSION_KEYS.PROJECTS_UPDATE)
+  update(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(updateProjectSchema))
+    body: ReturnType<typeof updateProjectSchema.parse>,
+    @CurrentUser() actor: AuthenticatedRequestUser,
+  ) {
+    return this.projectsService.update(id, body, actor);
+  }
+
+  @Patch(':id/steps/:stepId')
+  @RequirePermissions(PERMISSION_KEYS.PROJECTS_UPDATE_STEP)
+  renameStep(
+    @Param('id') id: string,
+    @Param('stepId') stepId: string,
+    @Body(new ZodValidationPipe(renameProjectStepSchema))
+    body: ReturnType<typeof renameProjectStepSchema.parse>,
+    @CurrentUser() actor: AuthenticatedRequestUser,
+  ) {
+    return this.projectsService.renameStep(id, stepId, body.title, actor);
   }
 }

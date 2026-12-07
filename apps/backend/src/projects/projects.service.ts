@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   DEFAULT_SUB_CITY,
@@ -133,6 +138,148 @@ export class ProjectsService {
     });
 
     return this.toDetailDto(created);
+  }
+
+  async update(
+    id: string,
+    input: {
+      name?: string;
+      permitNumber?: string;
+      siteAddress?: string;
+      subCity?: string;
+      woreda?: string;
+      totalSteps?: number;
+    },
+    actor: AuthenticatedRequestUser,
+  ): Promise<ProjectDetailDto> {
+    const existing = await this.prisma.project.findUnique({
+      where: { id },
+      include: {
+        steps: {
+          orderBy: { stepNumber: 'asc' },
+          include: {
+            visits: { select: { id: true } },
+          },
+        },
+      },
+    });
+    if (!existing) {
+      throw new NotFoundException('Project not found.');
+    }
+
+    const subCity = input.subCity !== undefined ? input.subCity.trim() || DEFAULT_SUB_CITY : undefined;
+    if (subCity !== undefined && subCity !== DEFAULT_SUB_CITY) {
+      throw new BadRequestException(`Only ${DEFAULT_SUB_CITY} sub-city is allowed.`);
+    }
+
+    const nextTotalSteps = input.totalSteps ?? existing.totalSteps;
+    const stepsAdded = Math.max(0, nextTotalSteps - existing.totalSteps);
+    const stepsRemoved = Math.max(0, existing.totalSteps - nextTotalSteps);
+
+    if (stepsRemoved > 0) {
+      const blockedStep = [...existing.steps]
+        .reverse()
+        .find((s) => s.stepNumber > nextTotalSteps && s.visits.length > 0);
+      if (blockedStep) {
+        throw new ConflictException(
+          `Cannot reduce steps to ${nextTotalSteps} because Step ${blockedStep.stepNumber} ("${blockedStep.title}") already has recorded visits.`,
+        );
+      }
+    }
+
+    const data: Prisma.ProjectUpdateInput = {
+      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+      ...(input.permitNumber !== undefined ? { permitNumber: input.permitNumber.trim() } : {}),
+      ...(input.siteAddress !== undefined ? { siteAddress: input.siteAddress.trim() } : {}),
+      ...(subCity !== undefined ? { subCity } : {}),
+      ...(input.woreda !== undefined ? { woreda: input.woreda.trim() } : {}),
+      ...(input.totalSteps !== undefined ? { totalSteps: nextTotalSteps } : {}),
+    };
+
+    await this.prisma.$transaction(async (tx) => {
+      if (stepsAdded > 0) {
+        const newSteps = Array.from({ length: stepsAdded }, (_, idx) => {
+          const stepNumber = existing.totalSteps + idx + 1;
+          return {
+            projectId: id,
+            stepNumber,
+            title: `Step ${stepNumber}`,
+          };
+        });
+        await tx.projectStep.createMany({ data: newSteps });
+      } else if (stepsRemoved > 0) {
+        await tx.projectStep.deleteMany({
+          where: {
+            projectId: id,
+            stepNumber: { gt: nextTotalSteps },
+          },
+        });
+      }
+
+      await tx.project.update({
+        where: { id },
+        data,
+      });
+    });
+
+    await this.auditService.record({
+      actorId: actor.id,
+      action: 'PROJECT_UPDATED',
+      targetType: 'Project',
+      targetId: id,
+      metadata: {
+        previousTotalSteps: existing.totalSteps,
+        newTotalSteps: nextTotalSteps,
+        stepsAdded,
+        stepsRemoved,
+        permitNumber: input.permitNumber?.trim() ?? existing.permitNumber,
+      },
+    });
+
+    return this.getById(id);
+  }
+
+  async renameStep(
+    projectId: string,
+    stepId: string,
+    title: string,
+    actor: AuthenticatedRequestUser,
+  ): Promise<ProjectDetailDto> {
+    const existing = await this.prisma.projectStep.findFirst({
+      where: { id: stepId, projectId },
+    });
+    if (!existing) {
+      throw new NotFoundException('Project step not found.');
+    }
+
+    const trimmedTitle = title.trim();
+    if (trimmedTitle !== existing.title) {
+      await this.prisma.$transaction([
+        this.prisma.projectStep.update({
+          where: { id: stepId },
+          data: { title: trimmedTitle },
+        }),
+        this.prisma.project.update({
+          where: { id: projectId },
+          data: { updatedAt: new Date() },
+        }),
+      ]);
+
+      await this.auditService.record({
+        actorId: actor.id,
+        action: 'PROJECT_STEP_RENAMED',
+        targetType: 'ProjectStep',
+        targetId: stepId,
+        metadata: {
+          projectId,
+          stepNumber: existing.stepNumber,
+          previousTitle: existing.title,
+          newTitle: trimmedTitle,
+        },
+      });
+    }
+
+    return this.getById(projectId);
   }
 
   private mapStep(step: ProjectWithRelations['steps'][number]): ProjectStepDto {

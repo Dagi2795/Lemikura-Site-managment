@@ -48,6 +48,8 @@ export const PERMISSION_KEYS = {
 
   PROJECTS_READ: 'projects.read',
   PROJECTS_CREATE: 'projects.create',
+  PROJECTS_UPDATE: 'projects.update',
+  PROJECTS_UPDATE_STEP: 'projects.update_step',
 } as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[keyof typeof PERMISSION_KEYS];
@@ -206,6 +208,16 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     code: PERMISSION_KEYS.PROJECTS_CREATE,
     category: 'Projects',
     description: 'Create multi-step inspection projects',
+  },
+  {
+    code: PERMISSION_KEYS.PROJECTS_UPDATE,
+    category: 'Projects',
+    description: 'Edit project details and adjust number of inspection steps',
+  },
+  {
+    code: PERMISSION_KEYS.PROJECTS_UPDATE_STEP,
+    category: 'Projects',
+    description: 'Edit or rename inspection steps on projects',
   },
 ] as const;
 

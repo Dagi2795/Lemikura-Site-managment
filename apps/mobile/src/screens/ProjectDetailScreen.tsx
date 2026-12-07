@@ -1,22 +1,31 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
-import { PERMISSION_KEYS } from '@repo/shared-types';
-import { formatAddisAbabaDateTime, formatDuration } from '@repo/validation';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { DEFAULT_SUB_CITY, PERMISSION_KEYS, type ProjectStepDto } from '@repo/shared-types';
+import {
+  formatAddisAbabaDateTime,
+  formatDuration,
+  renameProjectStepSchema,
+  updateProjectSchema,
+} from '@repo/validation';
+import { ApiClientError } from '@repo/api-client';
 import {
   Badge,
   Button,
   Card,
   CreatorStrip,
   InfoRow,
+  ModalDialog,
+  NoticeBanner,
   ProgressBar,
   ResponsiveGrid,
   ResponsiveScrollBody,
   SectionHeader,
   StateNotice,
   StepBlockMatrix,
+  TextField,
   VisitStatusBadge,
 } from '../components/ui';
 import { apiClient } from '../lib/api';
@@ -31,13 +40,127 @@ export function ProjectDetailScreen({
 }: NativeStackScreenProps<RootStackParamList, 'ProjectDetail'>) {
   const { projectId } = route.params;
   const user = useAuthStore((s) => s.user);
+  const queryClient = useQueryClient();
   const canStartVisit = hasPermission(user, PERMISSION_KEYS.VISITS_START);
-  const { twoColWhenTablet, scaleSize } = useResponsiveLayout();
+  const canEditProject = hasPermission(user, PERMISSION_KEYS.PROJECTS_UPDATE);
+  const canRenameStep = hasPermission(user, PERMISSION_KEYS.PROJECTS_UPDATE_STEP);
+  const { twoColWhenTablet, scaleSize, isCompact } = useResponsiveLayout();
+
+  const [editingStep, setEditingStep] = useState<ProjectStepDto | null>(null);
+  const [stepTitleInput, setStepTitleInput] = useState('');
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const [savingRename, setSavingRename] = useState(false);
+
+  const [editProjectVisible, setEditProjectVisible] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editPermit, setEditPermit] = useState('');
+  const [editAddress, setEditAddress] = useState('');
+  const [editWoreda, setEditWoreda] = useState('');
+  const [editTotalSteps, setEditTotalSteps] = useState('');
+  const [editFieldErrors, setEditFieldErrors] = useState<Record<string, string>>({});
+  const [editSubmitError, setEditSubmitError] = useState<string | null>(null);
+  const [savingProject, setSavingProject] = useState(false);
 
   const query = useQuery({
     queryKey: ['projects', 'detail', projectId],
     queryFn: () => apiClient.projects.get(projectId),
   });
+
+  function openRenameModal(step: ProjectStepDto) {
+    setEditingStep(step);
+    setStepTitleInput(step.title);
+    setRenameError(null);
+  }
+
+  function openEditProjectModal() {
+    if (!query.data) return;
+    setEditName(query.data.name);
+    setEditPermit(query.data.permitNumber);
+    setEditAddress(query.data.siteAddress);
+    setEditWoreda(query.data.woreda);
+    setEditTotalSteps(String(query.data.totalSteps));
+    setEditFieldErrors({});
+    setEditSubmitError(null);
+    setEditProjectVisible(true);
+  }
+
+  function stepDelta(delta: number) {
+    const current = Number.parseInt(editTotalSteps, 10);
+    const base = Number.isFinite(current) ? current : query.data?.totalSteps ?? 1;
+    const next = Math.max(1, Math.min(50, base + delta));
+    setEditTotalSteps(String(next));
+  }
+
+  async function handleSaveProject() {
+    if (!query.data) return;
+    setEditFieldErrors({});
+    setEditSubmitError(null);
+
+    const parsed = updateProjectSchema.safeParse({
+      name: editName,
+      permitNumber: editPermit,
+      siteAddress: editAddress,
+      subCity: DEFAULT_SUB_CITY,
+      woreda: editWoreda,
+      totalSteps: editTotalSteps,
+    });
+
+    if (!parsed.success) {
+      const next: Record<string, string> = {};
+      for (const issue of parsed.error.issues) {
+        const key = String(issue.path[0] ?? '');
+        if (key && !next[key]) next[key] = issue.message;
+      }
+      setEditFieldErrors(next);
+      if (Object.keys(next).length === 0) {
+        setEditSubmitError(parsed.error.errors[0]?.message ?? 'Check the project fields.');
+      }
+      return;
+    }
+
+    setSavingProject(true);
+    try {
+      const updated = await apiClient.projects.update(projectId, parsed.data);
+      queryClient.setQueryData(['projects', 'detail', projectId], updated);
+      await queryClient.invalidateQueries({ queryKey: ['projects', 'list'] });
+      setEditProjectVisible(false);
+    } catch (error) {
+      setEditSubmitError(
+        error instanceof ApiClientError ? error.message : 'Failed to update project structure.',
+      );
+    } finally {
+      setSavingProject(false);
+    }
+  }
+
+  async function handleSaveStepName() {
+    if (!editingStep) return;
+    setRenameError(null);
+
+    const parsed = renameProjectStepSchema.safeParse({ title: stepTitleInput });
+    if (!parsed.success) {
+      setRenameError(parsed.error.errors[0]?.message ?? 'Enter a valid step name.');
+      return;
+    }
+
+    setSavingRename(true);
+    try {
+      const updated = await apiClient.projects.renameStep(
+        projectId,
+        editingStep.id,
+        parsed.data.title,
+      );
+      queryClient.setQueryData(['projects', 'detail', projectId], updated);
+      await queryClient.invalidateQueries({ queryKey: ['projects', 'list'] });
+      setEditingStep(null);
+    } catch (error) {
+      setRenameError(
+        error instanceof ApiClientError ? error.message : 'Failed to rename inspection step.',
+      );
+    } finally {
+      setSavingRename(false);
+    }
+  }
 
   if (query.isLoading) {
     return (
@@ -127,7 +250,20 @@ export function ProjectDetailScreen({
         </View>
 
         <Card style={{ gap: spacing.sm }}>
-          <Text style={styles.sectionTitle}>Site &amp; Permit Information</Text>
+          <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionTitle}>Site &amp; Permit Information</Text>
+            {canEditProject ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Edit project details and steps"
+                style={styles.editProjectPill}
+                onPress={openEditProjectModal}
+              >
+                <MaterialIcons name="tune" size={14} color={colors.primary} />
+                <Text style={styles.editProjectPillText}>Edit Project</Text>
+              </Pressable>
+            ) : null}
+          </View>
           <View style={{ gap: 2 }}>
             <InfoRow label="Permit Number" value={project.permitNumber} icon="confirmation-number" mono />
             <InfoRow label="Address" value={project.siteAddress} icon="place" />
@@ -148,6 +284,8 @@ export function ProjectDetailScreen({
         <SectionHeader
           title="Inspection Steps"
           count={project.totalSteps}
+          actionLabel={canEditProject ? 'Edit Steps' : undefined}
+          onAction={canEditProject ? openEditProjectModal : undefined}
         />
 
         <ResponsiveGrid columns={twoColWhenTablet}>
@@ -190,7 +328,22 @@ export function ProjectDetailScreen({
                       )}
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>
-                      <Text style={styles.stepTitle}>{step.title}</Text>
+                      <View style={styles.stepNameRow}>
+                        <Text style={styles.stepTitle} numberOfLines={2}>
+                          {step.title}
+                        </Text>
+                        {canRenameStep ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Edit ${step.title}`}
+                            hitSlop={8}
+                            style={styles.editStepBtn}
+                            onPress={() => openRenameModal(step)}
+                          >
+                            <MaterialIcons name="edit" size={14} color={colors.secondary} />
+                          </Pressable>
+                        ) : null}
+                      </View>
                       <Text style={styles.stepSub} numberOfLines={1}>
                         {isCompleted && visit
                           ? `${visit.employeeName} · ${formatDuration(visit.startedAt, visit.finishedAt)}`
@@ -254,6 +407,190 @@ export function ProjectDetailScreen({
           })}
         </ResponsiveGrid>
       </ResponsiveScrollBody>
+
+      <ModalDialog
+        visible={editingStep !== null}
+        title={`Rename Step ${editingStep?.stepNumber ?? ''}`}
+        subtitle={project.name}
+        onClose={() => {
+          if (!savingRename) {
+            setEditingStep(null);
+          }
+        }}
+        footer={
+          <>
+            <Button
+              label="Cancel"
+              variant="secondary"
+              compact
+              disabled={savingRename}
+              onPress={() => setEditingStep(null)}
+            />
+            <Button
+              label="Save Name"
+              icon="check"
+              compact
+              loading={savingRename}
+              onPress={() => void handleSaveStepName()}
+            />
+          </>
+        }
+      >
+        <TextField
+          label="Step Name"
+          icon="edit"
+          required
+          placeholder="e.g. Foundation & Footing Check"
+          value={stepTitleInput}
+          onChangeText={setStepTitleInput}
+          maxLength={80}
+        />
+        {renameError ? (
+          <NoticeBanner variant="error" icon="error-outline" message={renameError} />
+        ) : null}
+      </ModalDialog>
+
+      <ModalDialog
+        visible={editProjectVisible}
+        title="Edit Project & Steps"
+        subtitle="Update details or adjust total inspection steps (1–50)"
+        onClose={() => {
+          if (!savingProject) {
+            setEditProjectVisible(false);
+          }
+        }}
+        footer={
+          <>
+            <Button
+              label="Cancel"
+              variant="secondary"
+              compact
+              disabled={savingProject}
+              onPress={() => setEditProjectVisible(false)}
+            />
+            <Button
+              label="Save Changes"
+              icon="check"
+              compact
+              loading={savingProject}
+              onPress={() => void handleSaveProject()}
+            />
+          </>
+        }
+      >
+        <TextField
+          label="Project Name"
+          icon="domain"
+          required
+          value={editName}
+          onChangeText={setEditName}
+          error={editFieldErrors.name}
+        />
+        <TextField
+          label="Building Permit Number"
+          icon="confirmation-number"
+          required
+          value={editPermit}
+          onChangeText={setEditPermit}
+          error={editFieldErrors.permitNumber}
+        />
+        <TextField
+          label="Site Address"
+          icon="place"
+          required
+          value={editAddress}
+          onChangeText={setEditAddress}
+          error={editFieldErrors.siteAddress}
+        />
+        <View style={[styles.twoCol, isCompact ? styles.twoColStacked : null]}>
+          <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+            <Text style={styles.fieldLabel}>Sub-city</Text>
+            <View style={styles.lockedBox}>
+              <MaterialIcons name="lock-outline" size={15} color={colors.secondary} />
+              <Text style={styles.lockedText}>{DEFAULT_SUB_CITY}</Text>
+            </View>
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <TextField
+              label="Woreda"
+              icon="pin-drop"
+              required
+              value={editWoreda}
+              onChangeText={setEditWoreda}
+              error={editFieldErrors.woreda}
+            />
+          </View>
+        </View>
+        <View style={styles.stepperSection}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <TextField
+              label="Total Inspection Steps"
+              icon="format-list-numbered"
+              required
+              keyboardType="number-pad"
+              value={editTotalSteps}
+              onChangeText={setEditTotalSteps}
+              error={editFieldErrors.totalSteps}
+            />
+          </View>
+          <View style={styles.stepperControls}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Decrease steps"
+              style={styles.stepperBtn}
+              onPress={() => stepDelta(-1)}
+            >
+              <MaterialIcons name="remove" size={18} color={colors.primary} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Increase steps"
+              style={styles.stepperBtn}
+              onPress={() => stepDelta(1)}
+            >
+              <MaterialIcons name="add" size={18} color={colors.primary} />
+            </Pressable>
+          </View>
+        </View>
+        {(() => {
+          const nextSteps = Number.parseInt(editTotalSteps, 10);
+          if (!Number.isFinite(nextSteps) || nextSteps < 1 || nextSteps > 50) return null;
+          if (nextSteps > project.totalSteps) {
+            return (
+              <NoticeBanner
+                variant="info"
+                icon="add-circle-outline"
+                message={`Adds Step ${project.totalSteps + 1} through Step ${nextSteps}. Progress updates to ${project.completedSteps} / ${nextSteps}.`}
+              />
+            );
+          }
+          if (nextSteps < project.totalSteps) {
+            const blocked = project.steps.find(
+              (s) => s.stepNumber > nextSteps && (s.completedVisit || s.activeVisit || s.lastVisit),
+            );
+            if (blocked) {
+              return (
+                <NoticeBanner
+                  variant="error"
+                  icon="warning-amber"
+                  message={`Step ${blocked.stepNumber} ("${blocked.title}") already has a recorded visit and cannot be removed.`}
+                />
+              );
+            }
+            return (
+              <NoticeBanner
+                variant="warning"
+                icon="remove-circle-outline"
+                message={`Removes ${project.totalSteps - nextSteps} empty trailing step(s) (Step ${nextSteps + 1}–${project.totalSteps}).`}
+              />
+            );
+          }
+          return null;
+        })()}
+        {editSubmitError ? (
+          <NoticeBanner variant="error" icon="error-outline" message={editSubmitError} />
+        ) : null}
+      </ModalDialog>
     </View>
   );
 }
@@ -298,7 +635,53 @@ const styles = StyleSheet.create({
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
   legendText: { fontSize: 11, fontWeight: '600', color: '#E0E7FF' },
-  sectionTitle: { fontSize: 14, fontWeight: '700', color: colors.primary, marginBottom: 4 },
+  sectionHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 4,
+  },
+  sectionTitle: { fontSize: 14, fontWeight: '700', color: colors.primary },
+  editProjectPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radii.full,
+    backgroundColor: colors.primaryContainer,
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+  },
+  editProjectPillText: { fontSize: 11.5, fontWeight: '700', color: colors.primary },
+  twoCol: { flexDirection: 'row', gap: spacing.sm },
+  twoColStacked: { flexDirection: 'column' },
+  fieldLabel: { fontSize: 13, fontWeight: '600', color: colors.onSurface },
+  lockedBox: {
+    minHeight: 46,
+    borderRadius: radii.default,
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+    backgroundColor: colors.primaryContainer,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  lockedText: { fontSize: 14, fontWeight: '700', color: colors.primary },
+  stepperSection: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
+  stepperControls: { flexDirection: 'row', gap: 6, paddingBottom: 2 },
+  stepperBtn: {
+    width: 42,
+    height: 46,
+    borderRadius: radii.default,
+    backgroundColor: colors.primaryContainer,
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   stepHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   stepTitleGroup: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
   stepCircle: {
@@ -313,7 +696,21 @@ const styles = StyleSheet.create({
   stepCircleActive: { backgroundColor: colors.secondary },
   stepCirclePending: { backgroundColor: colors.primaryContainer },
   stepCircleNum: { fontSize: 13, fontWeight: '700', fontVariant: ['tabular-nums'] },
-  stepTitle: { fontSize: 15, fontWeight: '700', color: colors.onSurface },
+  stepNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  stepTitle: { fontSize: 15, fontWeight: '700', color: colors.onSurface, flexShrink: 1 },
+  editStepBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.primaryContainer,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
   stepSub: { fontSize: 12, color: colors.onSurfaceVariant },
   visitFooter: {
     flexDirection: 'row',

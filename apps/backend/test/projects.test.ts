@@ -159,3 +159,187 @@ test('VisitsService blocks starting a second visit on an already completed or ac
     ConflictException,
   );
 });
+
+test('ProjectsService renames a project step cleanly and audits the previous and new titles', async () => {
+  const now = new Date('2026-12-07T12:00:00.000Z');
+  let stepTitle = 'Step 1';
+  const capturedAudits: Array<{ action: string; metadata?: Record<string, unknown> }> = [];
+
+  const prismaMock = {
+    $transaction: async (ops: Array<Promise<unknown>>) => Promise.all(ops),
+    projectStep: {
+      findFirst: async ({ where }: { where: { id: string; projectId: string } }) =>
+        where.id === 'step-1' && where.projectId === 'proj-1'
+          ? { id: 'step-1', projectId: 'proj-1', stepNumber: 1, title: stepTitle }
+          : null,
+      update: async ({ data }: { data: { title: string } }) => {
+        stepTitle = data.title;
+        return { id: 'step-1', title: stepTitle };
+      },
+    },
+    project: {
+      update: async () => ({ id: 'proj-1' }),
+      findUnique: async ({ where }: { where: { id: string } }) =>
+        where.id === 'proj-1'
+          ? {
+              id: 'proj-1',
+              name: 'Ayat Tower Inspection',
+              permitNumber: 'AA-LK-2026-100',
+              siteAddress: 'Ayat Block 4',
+              subCity: 'Lemi Kura',
+              woreda: '03',
+              totalSteps: 1,
+              createdById: 'user-1',
+              createdBy: { id: 'user-1', fullName: 'Rahel Girma' },
+              createdAt: now,
+              updatedAt: now,
+              steps: [
+                {
+                  id: 'step-1',
+                  projectId: 'proj-1',
+                  stepNumber: 1,
+                  title: stepTitle,
+                  visits: [],
+                },
+              ],
+            }
+          : null,
+    },
+  };
+
+  const auditMock = {
+    record: async (entry: { action: string; metadata?: Record<string, unknown> }) => {
+      capturedAudits.push(entry);
+    },
+  };
+  const service = new ProjectsService(prismaMock as never, auditMock as never);
+
+  const updated = await service.renameStep('proj-1', 'step-1', '  Foundation Pouring  ', actor);
+  assert.equal(updated.steps[0]?.title, 'Foundation Pouring');
+  assert.equal(capturedAudits[0]?.action, 'PROJECT_STEP_RENAMED');
+  assert.equal(capturedAudits[0]?.metadata?.previousTitle, 'Step 1');
+  assert.equal(capturedAudits[0]?.metadata?.newTitle, 'Foundation Pouring');
+
+  await assert.rejects(
+    () => service.renameStep('proj-1', 'missing-step', 'Slab Work', actor),
+    NotFoundException,
+  );
+});
+
+test('ProjectsService updates project details, adds/removes empty steps, and blocks removing visited steps', async () => {
+  const now = new Date('2026-12-07T12:30:00.000Z');
+  let projectRow = {
+    id: 'proj-1',
+    name: 'Ayat Tower',
+    permitNumber: 'AA-LK-2026-100',
+    siteAddress: 'Ayat Block 4',
+    subCity: 'Lemi Kura',
+    woreda: '03',
+    totalSteps: 3,
+    createdById: 'user-1',
+    createdBy: { id: 'user-1', fullName: 'Rahel Girma' },
+    createdAt: now,
+    updatedAt: now,
+  };
+  let stepRows: Array<{
+    id: string;
+    projectId: string;
+    stepNumber: number;
+    title: string;
+    visits: Array<{ id: string }>;
+  }> = [
+    { id: 's-1', projectId: 'proj-1', stepNumber: 1, title: 'Step 1', visits: [{ id: 'v-1' }] },
+    { id: 's-2', projectId: 'proj-1', stepNumber: 2, title: 'Step 2', visits: [] },
+    { id: 's-3', projectId: 'proj-1', stepNumber: 3, title: 'Step 3', visits: [] },
+  ];
+  const capturedAudits: Array<{ action: string; metadata?: Record<string, unknown> }> = [];
+
+  const txMock = {
+    projectStep: {
+      createMany: async ({
+        data,
+      }: {
+        data: Array<{ projectId: string; stepNumber: number; title: string }>;
+      }) => {
+        for (const item of data) {
+          stepRows.push({
+            id: `s-${item.stepNumber}`,
+            projectId: item.projectId,
+            stepNumber: item.stepNumber,
+            title: item.title,
+            visits: [],
+          });
+        }
+        return { count: data.length };
+      },
+      deleteMany: async ({
+        where,
+      }: {
+        where: { projectId: string; stepNumber: { gt: number } };
+      }) => {
+        const before = stepRows.length;
+        stepRows = stepRows.filter((s) => s.stepNumber <= where.stepNumber.gt);
+        return { count: before - stepRows.length };
+      },
+    },
+    project: {
+      update: async ({ data }: { data: Partial<typeof projectRow> }) => {
+        projectRow = { ...projectRow, ...data };
+        return projectRow;
+      },
+    },
+  };
+
+  const prismaMock = {
+    $transaction: async <T>(cb: (tx: typeof txMock) => Promise<T>) => cb(txMock),
+    project: {
+      findUnique: async ({
+        where,
+        include,
+      }: {
+        where: { id: string };
+        include?: { steps?: { include?: { visits?: { select?: unknown } } } };
+      }) => {
+        if (where.id !== 'proj-1') return null;
+        const countOnlyVisits = Boolean(include?.steps?.include?.visits?.select);
+        return {
+          ...projectRow,
+          steps: stepRows.map((s) => ({
+            ...s,
+            visits: countOnlyVisits ? s.visits : [],
+          })),
+        };
+      },
+    },
+  };
+
+  const auditMock = {
+    record: async (entry: { action: string; metadata?: Record<string, unknown> }) => {
+      capturedAudits.push(entry);
+    },
+  };
+
+  const service = new ProjectsService(prismaMock as never, auditMock as never);
+
+  // Increasing 3 -> 5 adds Step 4 and Step 5
+  const expanded = await service.update(
+    'proj-1',
+    { name: 'Ayat Tower Phase 2', totalSteps: 5 },
+    actor,
+  );
+  assert.equal(expanded.name, 'Ayat Tower Phase 2');
+  assert.equal(expanded.totalSteps, 5);
+  assert.equal(expanded.steps.length, 5);
+  assert.equal(expanded.steps[4]?.title, 'Step 5');
+  assert.equal(capturedAudits[0]?.action, 'PROJECT_UPDATED');
+  assert.equal(capturedAudits[0]?.metadata?.stepsAdded, 2);
+
+  // Reducing 5 -> 2 removes empty Steps 3..5 cleanly
+  const shrunk = await service.update('proj-1', { totalSteps: 2 }, actor);
+  assert.equal(shrunk.totalSteps, 2);
+  assert.equal(shrunk.steps.length, 2);
+
+  // Trying to reduce 2 -> 0 or below visited Step 1 triggers ConflictException
+  stepRows[1] = { id: 's-2', projectId: 'proj-1', stepNumber: 2, title: 'Step 2', visits: [{ id: 'v-2' }] };
+  await assert.rejects(() => service.update('proj-1', { totalSteps: 1 }, actor), ConflictException);
+});

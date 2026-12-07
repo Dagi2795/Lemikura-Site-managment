@@ -335,6 +335,34 @@ export const projectFilterSchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 
+export const renameProjectStepSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(2, 'Step name must be at least 2 characters.')
+    .max(80, 'Step name must be at most 80 characters.'),
+});
+
+export const updateProjectSchema = z
+  .object({
+    name: createProjectSchema.shape.name.optional(),
+    permitNumber: createProjectSchema.shape.permitNumber.optional(),
+    siteAddress: createProjectSchema.shape.siteAddress.optional(),
+    subCity: subCitySchema.optional(),
+    woreda: createProjectSchema.shape.woreda.optional(),
+    totalSteps: createProjectSchema.shape.totalSteps.optional(),
+  })
+  .refine(
+    (data) =>
+      data.name !== undefined ||
+      data.permitNumber !== undefined ||
+      data.siteAddress !== undefined ||
+      data.subCity !== undefined ||
+      data.woreda !== undefined ||
+      data.totalSteps !== undefined,
+    { message: 'Provide at least one field to update.' },
+  );
+
 export type AppLocale = 'en' | 'am';
 
 export const ETHIOPIAN_MONTHS = [

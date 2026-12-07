@@ -351,6 +351,28 @@ export function createApiClient(config: ApiClientConfig) {
           body: JSON.stringify(body),
         });
       },
+      update(
+        id: string,
+        body: {
+          name?: string;
+          permitNumber?: string;
+          siteAddress?: string;
+          subCity?: string;
+          woreda?: string;
+          totalSteps?: number;
+        },
+      ) {
+        return request<ProjectDetailDto>(`/api/v1/projects/${id}`, {
+          method: 'PATCH',
+          body: JSON.stringify(body),
+        });
+      },
+      renameStep(projectId: string, stepId: string, title: string) {
+        return request<ProjectDetailDto>(`/api/v1/projects/${projectId}/steps/${stepId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ title }),
+        });
+      },
     },
   };
 }
