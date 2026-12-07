@@ -1,9 +1,14 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useQueryClient } from '@tanstack/react-query';
-import { DEFAULT_SUB_CITY } from '@repo/shared-types';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  DEFAULT_SUB_CITY,
+  PERMISSION_KEYS,
+  type ProjectDetailDto,
+  type ProjectSummaryDto,
+} from '@repo/shared-types';
 import { startSiteVisitSchema } from '@repo/validation';
 import { ApiClientError } from '@repo/api-client';
 import {
@@ -15,11 +20,14 @@ import {
   ModalDialog,
   NoticeBanner,
   ResponsiveScrollBody,
+  SearchBar,
+  StateNotice,
   TextField,
 } from '../components/ui';
 import { apiClient } from '../lib/api';
 import type { RootStackParamList } from '../navigation/types';
-import { useResponsiveLayout } from '../theme/responsive';
+import { hasPermission, useAuthStore } from '../store/authStore';
+import { useDebouncedValue, useResponsiveLayout } from '../theme/responsive';
 import { colors, radii, spacing } from '../theme/tokens';
 
 export function StartSiteVisitScreen({
@@ -27,8 +35,20 @@ export function StartSiteVisitScreen({
   navigation,
 }: NativeStackScreenProps<RootStackParamList, 'StartSiteVisit'>) {
   const prefill = route.params;
+  const user = useAuthStore((s) => s.user);
+  const canReadProjects = hasPermission(user, PERMISSION_KEYS.PROJECTS_READ);
   const queryClient = useQueryClient();
   const { isCompact } = useResponsiveLayout();
+
+  const [selectedStepId, setSelectedStepId] = useState<string | undefined>(prefill?.projectStepId);
+  const [selectedProjectLabel, setSelectedProjectLabel] = useState<string | null>(
+    prefill?.projectName ?? null,
+  );
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerSearch, setPickerSearch] = useState('');
+  const debouncedPickerSearch = useDebouncedValue(pickerSearch, 250);
+  const [pickedProject, setPickedProject] = useState<ProjectDetailDto | null>(null);
+  const [loadingProjectDetail, setLoadingProjectDetail] = useState(false);
 
   const [permitNumber, setPermitNumber] = useState(prefill?.permitNumber ?? '');
   const [siteName, setSiteName] = useState(prefill?.projectName ?? '');
@@ -42,6 +62,45 @@ export function StartSiteVisitScreen({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const projectPickerQuery = useQuery({
+    queryKey: ['projects', 'picker', debouncedPickerSearch],
+    queryFn: () =>
+      apiClient.projects.list({
+        search: debouncedPickerSearch.trim() || undefined,
+        page: 1,
+        pageSize: 15,
+      }),
+    enabled: pickerOpen && canReadProjects,
+  });
+
+  async function selectProjectForStepPick(proj: ProjectSummaryDto) {
+    setLoadingProjectDetail(true);
+    try {
+      const detail = await apiClient.projects.get(proj.id);
+      setPickedProject(detail);
+    } finally {
+      setLoadingProjectDetail(false);
+    }
+  }
+
+  function applyPickedStep(proj: ProjectDetailDto, step: ProjectDetailDto['steps'][number]) {
+    setSelectedStepId(step.id);
+    setSelectedProjectLabel(`${proj.projectCode} · ${proj.name} (${step.title})`);
+    setPermitNumber(proj.permitNumber);
+    setSiteName(proj.name);
+    setSiteAddress(proj.siteAddress);
+    setWoreda(proj.woreda);
+    setPurpose(`${proj.name} - ${step.title}`);
+    setFieldErrors({});
+    setPickerOpen(false);
+    setPickedProject(null);
+  }
+
+  function clearLinkedStep() {
+    setSelectedStepId(undefined);
+    setSelectedProjectLabel(null);
+  }
+
   function handleReview() {
     setFieldErrors({});
     setSubmitError(null);
@@ -53,7 +112,7 @@ export function StartSiteVisitScreen({
       woreda,
       purpose,
       notes,
-      projectStepId: prefill?.projectStepId,
+      projectStepId: selectedStepId,
     });
     if (!parsed.success) {
       const flat = parsed.error.flatten().fieldErrors;
@@ -81,7 +140,7 @@ export function StartSiteVisitScreen({
         woreda,
         purpose,
         notes,
-        projectStepId: prefill?.projectStepId,
+        projectStepId: selectedStepId,
       });
       const created = await apiClient.visits.start(parsed);
       setConfirmVisible(false);
@@ -109,23 +168,49 @@ export function StartSiteVisitScreen({
       keyboardVerticalOffset={80}
     >
       <ResponsiveScrollBody form keyboardShouldPersistTaps="handled">
-        {prefill?.projectStepId ? (
-          <NoticeBanner
-            variant="info"
-            icon="account-tree"
-            title={`Linked Project Step: ${prefill.projectName ?? 'Project'}`}
-            message="Project details are pre-filled. Finishing this visit automatically updates project completion progress."
-          />
+        {selectedStepId ? (
+          <View style={{ gap: spacing.xs }}>
+            <NoticeBanner
+              variant="info"
+              icon="account-tree"
+              title={`Linked Project Step: ${selectedProjectLabel ?? 'Project'}`}
+              message="Project details are pre-filled. Finishing this visit automatically updates project completion progress and assigns a unique visit ticket."
+            />
+            {!prefill?.projectStepId ? (
+              <Button
+                label="Unlink Project Step"
+                variant="secondary"
+                compact
+                icon="link-off"
+                onPress={clearLinkedStep}
+              />
+            ) : null}
+          </View>
         ) : (
-          <Card tone="primary" style={styles.heroCard}>
-            <IconBox icon="add-location-alt" tone="primary" size="md" />
-            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <Text style={styles.heroTitle}>{subCity} Field Inspection</Text>
-              <Text style={styles.heroSub}>
-                Enter site &amp; building permit details manually. GPS tracking is disabled.
-              </Text>
+          <Card tone="primary" style={{ gap: spacing.sm }}>
+            <View style={styles.heroCard}>
+              <IconBox icon="add-location-alt" tone="primary" size="md" />
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <Text style={styles.heroTitle}>{subCity} Field Inspection</Text>
+                <Text style={styles.heroSub}>
+                  Generates unique ticket LK-TKT-... automatically on start. GPS is disabled.
+                </Text>
+              </View>
+              <Badge label="Ticketed" variant="primary" />
             </View>
-            <Badge label="Manual" variant="primary" />
+            {canReadProjects ? (
+              <Button
+                label="Link to Existing Project Step (Optional)"
+                variant="secondary"
+                icon="account-tree"
+                compact
+                onPress={() => {
+                  setPickedProject(null);
+                  setPickerSearch('');
+                  setPickerOpen(true);
+                }}
+              />
+            ) : null}
           </Card>
         )}
 
@@ -238,6 +323,90 @@ export function StartSiteVisitScreen({
           <InfoRow label="Purpose" value={purpose.trim()} icon="assignment" hideDivider />
         </View>
       </ModalDialog>
+
+      <ModalDialog
+        visible={pickerOpen}
+        title={pickedProject ? `${pickedProject.projectCode} · Select Step` : 'Select Project to Link'}
+        subtitle={
+          pickedProject
+            ? 'Choose an unvisited pending step below'
+            : 'Search by project code (LK-PRJ-...), name, permit, or woreda'
+        }
+        onClose={() => {
+          setPickerOpen(false);
+          setPickedProject(null);
+        }}
+        footer={
+          pickedProject ? (
+            <Button
+              label="Back to Projects"
+              variant="secondary"
+              compact
+              icon="arrow-back"
+              onPress={() => setPickedProject(null)}
+            />
+          ) : undefined
+        }
+      >
+        {!pickedProject ? (
+          <View style={{ gap: spacing.sm }}>
+            <SearchBar
+              value={pickerSearch}
+              onChangeText={setPickerSearch}
+              placeholder="Search LK-PRJ-..., permit, or name..."
+            />
+            {projectPickerQuery.isLoading || loadingProjectDetail ? (
+              <StateNotice kind="loading" message="Loading projects..." />
+            ) : (projectPickerQuery.data?.items.length ?? 0) === 0 ? (
+              <StateNotice kind="empty" message="No matching active projects found." />
+            ) : (
+              (projectPickerQuery.data?.items ?? []).map((proj) => (
+                <Pressable
+                  key={proj.id}
+                  style={styles.pickerRow}
+                  onPress={() => void selectProjectForStepPick(proj)}
+                >
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                    <Text style={styles.pickerTitle} numberOfLines={1}>
+                      {proj.name}
+                    </Text>
+                    <Text style={styles.pickerSub} numberOfLines={1}>
+                      {proj.projectCode} · {proj.permitNumber} · {proj.completedSteps}/{proj.totalSteps} done
+                    </Text>
+                  </View>
+                  <MaterialIcons name="chevron-right" size={18} color={colors.primary} />
+                </Pressable>
+              ))
+            )}
+          </View>
+        ) : (
+          <View style={{ gap: spacing.xs }}>
+            {pickedProject.steps
+              .filter((s) => s.status === 'pending')
+              .map((step) => (
+                <Pressable
+                  key={step.id}
+                  style={styles.pickerRow}
+                  onPress={() => applyPickedStep(pickedProject, step)}
+                >
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                    <Text style={styles.pickerTitle}>
+                      Step {step.stepNumber}: {step.title}
+                    </Text>
+                    <Text style={styles.pickerSub}>Pending · Tap to link and fill site info</Text>
+                  </View>
+                  <Badge label="Select" variant="primary" />
+                </Pressable>
+              ))}
+            {pickedProject.steps.filter((s) => s.status === 'pending').length === 0 ? (
+              <StateNotice
+                kind="empty"
+                message="All steps in this project are already active or completed."
+              />
+            ) : null}
+          </View>
+        )}
+      </ModalDialog>
     </KeyboardAvoidingView>
   );
 }
@@ -275,4 +444,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
   },
+  pickerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    padding: 12,
+    borderRadius: radii.default,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    backgroundColor: colors.surfaceLow,
+  },
+  pickerTitle: { fontSize: 14, fontWeight: '700', color: colors.onSurface },
+  pickerSub: { fontSize: 12, color: colors.secondary },
 });

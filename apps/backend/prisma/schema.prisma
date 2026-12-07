@@ -38,8 +38,11 @@ model User {
   cancelledVisits    SiteVisitReport[] @relation("CancelledByUser")
   forceClosedVisits  SiteVisitReport[] @relation("ForceClosedByUser")
   correctedVisits    SiteVisitReport[] @relation("CorrectedByUser")
-  auditLogs          AuditLog[]        @relation("AuditActor")
-  createdProjects    Project[]         @relation("ProjectCreator")
+  auditLogs           AuditLog[]        @relation("AuditActor")
+  createdProjects     Project[]         @relation("ProjectCreator")
+  deletedProjects     Project[]         @relation("ProjectDeleter")
+  deletedProjectSteps ProjectStep[]     @relation("ProjectStepDeleter")
+  deletedVisits       SiteVisitReport[] @relation("VisitDeleter")
 
   @@index([active])
 }
@@ -108,6 +111,7 @@ model RefreshSession {
 
 model SiteVisitReport {
   id                 String      @id @default(cuid())
+  ticketNumber       String      @unique
   employeeId         String
   permitNumber       String
   siteName           String
@@ -132,6 +136,9 @@ model SiteVisitReport {
   originalStartedAt  DateTime?   @db.Timestamptz(3)
   originalFinishedAt DateTime?   @db.Timestamptz(3)
   projectStepId      String?
+  deletedAt          DateTime?   @db.Timestamptz(3)
+  deletedById        String?
+  deleteReason       String?
   createdAt          DateTime    @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime    @updatedAt @db.Timestamptz(3)
 
@@ -139,6 +146,7 @@ model SiteVisitReport {
   cancelledBy   User?        @relation("CancelledByUser", fields: [cancelledById], references: [id], onDelete: SetNull)
   forceClosedBy User?        @relation("ForceClosedByUser", fields: [forceClosedById], references: [id], onDelete: SetNull)
   correctedBy   User?        @relation("CorrectedByUser", fields: [correctedById], references: [id], onDelete: SetNull)
+  deletedBy     User?        @relation("VisitDeleter", fields: [deletedById], references: [id], onDelete: SetNull)
   projectStep   ProjectStep? @relation(fields: [projectStepId], references: [id], onDelete: SetNull)
 
   @@index([employeeId, startedAt])
@@ -146,10 +154,12 @@ model SiteVisitReport {
   @@index([permitNumber])
   @@index([subCity, woreda])
   @@index([projectStepId])
+  @@index([deletedAt, startedAt])
 }
 
 model Project {
-  id           String   @id @default(cuid())
+  id           String    @id @default(cuid())
+  projectCode  String    @unique
   name         String
   permitNumber String
   siteAddress  String
@@ -157,27 +167,38 @@ model Project {
   woreda       String
   totalSteps   Int
   createdById  String
-  createdAt    DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+  deletedAt    DateTime? @db.Timestamptz(3)
+  deletedById  String?
+  deleteReason String?
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
 
   createdBy User          @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  deletedBy User?         @relation("ProjectDeleter", fields: [deletedById], references: [id], onDelete: SetNull)
   steps     ProjectStep[]
 
   @@index([permitNumber])
   @@index([createdById])
+  @@index([deletedAt, createdAt])
+  @@index([woreda])
 }
 
 model ProjectStep {
-  id         String @id @default(cuid())
-  projectId  String
-  stepNumber Int
-  title      String
+  id           String    @id @default(cuid())
+  projectId    String
+  stepNumber   Int
+  title        String
+  deletedAt    DateTime? @db.Timestamptz(3)
+  deletedById  String?
+  deleteReason String?
 
-  project Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  visits  SiteVisitReport[]
+  project   Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  deletedBy User?             @relation("ProjectStepDeleter", fields: [deletedById], references: [id], onDelete: SetNull)
+  visits    SiteVisitReport[]
 
   @@unique([projectId, stepNumber])
   @@index([projectId])
+  @@index([projectId, deletedAt])
 }
 
 model AuditLog {

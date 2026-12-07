@@ -288,6 +288,10 @@ export const visitHistoryFilterSchema = z.object({
   status: z.enum(['in_progress', 'completed', 'cancelled']).optional(),
   fromDate: z.string().trim().optional(),
   toDate: z.string().trim().optional(),
+  overHoursOnly: z
+    .preprocess((v) => (v === 'true' ? true : v === 'false' ? false : v), z.boolean().optional()),
+  deletedOnly: z
+    .preprocess((v) => (v === 'true' ? true : v === 'false' ? false : v), z.boolean().optional()),
   sortBy: z.enum(['startedAt', 'finishedAt', 'createdAt']).default('startedAt'),
   sortOrder: z.enum(['asc', 'desc']).default('desc'),
   page: z.coerce.number().int().min(1).default(1),
@@ -331,8 +335,18 @@ export const createProjectSchema = z.object({
 
 export const projectFilterSchema = z.object({
   search: z.string().trim().optional(),
+  woreda: z.string().trim().optional(),
+  status: z.enum(['all', 'in_progress', 'completed', 'pending']).optional(),
+  mineOnly: z
+    .preprocess((v) => (v === 'true' ? true : v === 'false' ? false : v), z.boolean().optional()),
+  deletedOnly: z
+    .preprocess((v) => (v === 'true' ? true : v === 'false' ? false : v), z.boolean().optional()),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export const softDeleteSchema = z.object({
+  reason: z.string().trim().max(500).optional(),
 });
 
 export const renameProjectStepSchema = z.object({

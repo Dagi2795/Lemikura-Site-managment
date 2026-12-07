@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { PERMISSION_KEYS } from '@repo/shared-types';
 import {
@@ -6,6 +16,7 @@ import {
   employeeWhereaboutsFilterSchema,
   finishSiteVisitSchema,
   mandatoryReasonSchema,
+  softDeleteSchema,
   startSiteVisitSchema,
   visitHistoryFilterSchema,
 } from '@repo/validation';
@@ -62,7 +73,15 @@ export class VisitsController {
   listAll(
     @Query(new ZodValidationPipe(visitHistoryFilterSchema))
     query: ReturnType<typeof visitHistoryFilterSchema.parse>,
+    @CurrentUser() actor: AuthenticatedRequestUser,
   ) {
+    if (
+      query.deletedOnly &&
+      !actor.permissions.includes(PERMISSION_KEYS.VISITS_RESTORE) &&
+      !actor.permissions.includes(PERMISSION_KEYS.VISITS_DELETE)
+    ) {
+      throw new ForbiddenException('You do not have permission to view deleted site visits.');
+    }
     return this.visitsService.listAll(query);
   }
 
@@ -124,5 +143,22 @@ export class VisitsController {
     @CurrentUser() actor: AuthenticatedRequestUser,
   ) {
     return this.visitsService.correctTimestamps(id, body, actor);
+  }
+
+  @Delete(':id')
+  @RequirePermissions(PERMISSION_KEYS.VISITS_DELETE)
+  softDelete(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(softDeleteSchema))
+    body: ReturnType<typeof softDeleteSchema.parse>,
+    @CurrentUser() actor: AuthenticatedRequestUser,
+  ) {
+    return this.visitsService.softDelete(id, body.reason, actor);
+  }
+
+  @Post(':id/restore')
+  @RequirePermissions(PERMISSION_KEYS.VISITS_RESTORE)
+  restore(@Param('id') id: string, @CurrentUser() actor: AuthenticatedRequestUser) {
+    return this.visitsService.restore(id, actor);
   }
 }

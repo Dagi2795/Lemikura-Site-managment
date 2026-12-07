@@ -27,16 +27,17 @@ interface PdfTableColumn {
 }
 
 const PDF_COLUMNS: PdfTableColumn[] = [
-  { header: '#', width: 24, align: 'center' },
-  { header: 'Employee', width: 88 },
-  { header: 'Permit No.', width: 82 },
-  { header: 'Site & Address', width: 122 },
-  { header: 'Woreda', width: 42, align: 'center' },
-  { header: 'Purpose', width: 86 },
-  { header: 'Status', width: 62, align: 'center' },
-  { header: 'Started (Eth. Cal & Time)', width: 102 },
-  { header: 'Finished / Duration', width: 102 },
-  { header: 'Notes / Audit Reason', width: 67 },
+  { header: '#', width: 22, align: 'center' },
+  { header: 'Ticket', width: 68 },
+  { header: 'Employee', width: 82 },
+  { header: 'Permit No.', width: 76 },
+  { header: 'Site & Address', width: 112 },
+  { header: 'Woreda', width: 38, align: 'center' },
+  { header: 'Purpose', width: 80 },
+  { header: 'Status', width: 58, align: 'center' },
+  { header: 'Started (Eth. Cal & Time)', width: 98 },
+  { header: 'Finished / Duration', width: 96 },
+  { header: 'Notes / Audit', width: 47 },
 ];
 
 @Injectable()
@@ -57,7 +58,8 @@ export class ExportsService {
       actor.permissions.includes(PERMISSION_KEYS.VISITS_CORRECT_TIME);
 
     const headers = [
-      'Report ID',
+      'Ticket No.',
+      'Project Code',
       'Employee',
       'Building Permit No.',
       'Site / Project Name',
@@ -75,7 +77,8 @@ export class ExportsService {
     const lines = [headers.map(escapeCsvCell).join(',')];
     for (const r of rows) {
       const cells: Array<string | null> = [
-        r.id,
+        r.ticketNumber,
+        r.projectCode ?? '',
         r.employeeName,
         r.permitNumber,
         r.siteName,
@@ -224,6 +227,7 @@ export class ExportsService {
 
           const cells = [
             String(idx + 1),
+            r.ticketNumber,
             r.employeeName,
             r.permitNumber,
             `${r.siteName}\n${r.siteAddress}`,

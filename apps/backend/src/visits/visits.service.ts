@@ -27,6 +27,19 @@ export class VisitsService {
     private readonly auditService: AuditService,
   ) {}
 
+  private async nextTicketNumber(): Promise<string> {
+    if (typeof (this.prisma as { $queryRaw?: unknown }).$queryRaw === 'function') {
+      const result = await this.prisma.$queryRaw<Array<{ nextval: bigint }>>`
+        SELECT nextval('visit_ticket_seq')
+      `;
+      const seq = result[0]?.nextval;
+      if (seq !== undefined) {
+        return `LK-TKT-${String(seq).padStart(6, '0')}`;
+      }
+    }
+    return `LK-TKT-${Date.now().toString().slice(-6)}`;
+  }
+
   async startVisit(
     input: {
       permitNumber: string;
@@ -50,13 +63,14 @@ export class VisitsService {
       const step = await this.prisma.projectStep.findUnique({
         where: { id: input.projectStepId },
         include: {
+          project: { select: { deletedAt: true } },
           visits: {
-            where: { status: { in: ['in_progress', 'completed'] } },
+            where: { deletedAt: null, status: { in: ['in_progress', 'completed'] } },
             select: { id: true, status: true },
           },
         },
       });
-      if (!step) {
+      if (!step || step.deletedAt || step.project?.deletedAt) {
         throw new NotFoundException('Project step not found.');
       }
       if (step.visits.length > 0) {
@@ -67,10 +81,13 @@ export class VisitsService {
       }
     }
 
+    const ticketNumber = await this.nextTicketNumber();
+
     try {
       const created = await this.prisma.$transaction(async (tx) => {
         return tx.siteVisitReport.create({
           data: {
+            ticketNumber,
             employeeId: actor.id,
             permitNumber: input.permitNumber.trim(),
             siteName: input.siteName.trim(),
@@ -93,6 +110,7 @@ export class VisitsService {
         targetType: 'SiteVisitReport',
         targetId: created.id,
         metadata: {
+          ticketNumber: created.ticketNumber,
           permitNumber: created.permitNumber,
           subCity: created.subCity,
           woreda: created.woreda,
@@ -122,7 +140,7 @@ export class VisitsService {
     actor: AuthenticatedRequestUser,
   ): Promise<SiteVisitReportDto> {
     const existing = await this.prisma.siteVisitReport.findUnique({ where: { id } });
-    if (!existing) {
+    if (!existing || existing.deletedAt) {
       throw new NotFoundException('Site visit report not found.');
     }
     if (existing.employeeId !== actor.id) {
@@ -163,7 +181,7 @@ export class VisitsService {
     actor: AuthenticatedRequestUser,
   ): Promise<SiteVisitReportDto> {
     const existing = await this.prisma.siteVisitReport.findUnique({ where: { id } });
-    if (!existing) {
+    if (!existing || existing.deletedAt) {
       throw new NotFoundException('Site visit report not found.');
     }
 
@@ -212,7 +230,7 @@ export class VisitsService {
     actor: AuthenticatedRequestUser,
   ): Promise<SiteVisitReportDto> {
     const existing = await this.prisma.siteVisitReport.findUnique({ where: { id } });
-    if (!existing) {
+    if (!existing || existing.deletedAt) {
       throw new NotFoundException('Site visit report not found.');
     }
     if (existing.status !== 'in_progress') {
@@ -253,7 +271,7 @@ export class VisitsService {
     actor: AuthenticatedRequestUser,
   ): Promise<SiteVisitReportDto> {
     const existing = await this.prisma.siteVisitReport.findUnique({ where: { id } });
-    if (!existing) {
+    if (!existing || existing.deletedAt) {
       throw new NotFoundException('Site visit report not found.');
     }
 
@@ -324,20 +342,20 @@ export class VisitsService {
       cancelledTodayCount,
       activeSubCities,
     ] = await this.prisma.$transaction([
-      this.prisma.siteVisitReport.count({ where: { status: 'in_progress' } }),
+      this.prisma.siteVisitReport.count({ where: { status: 'in_progress', deletedAt: null } }),
       this.prisma.siteVisitReport.count({
-        where: { status: 'in_progress', startedAt: { lt: fourHoursAgo } },
+        where: { status: 'in_progress', deletedAt: null, startedAt: { lt: fourHoursAgo } },
       }),
       this.prisma.user.count(),
       this.prisma.user.count({ where: { active: true } }),
       this.prisma.siteVisitReport.count({
-        where: { status: 'completed', finishedAt: { gte: startOfEatDayUtc } },
+        where: { status: 'completed', deletedAt: null, finishedAt: { gte: startOfEatDayUtc } },
       }),
       this.prisma.siteVisitReport.count({
-        where: { status: 'cancelled', cancelledAt: { gte: startOfEatDayUtc } },
+        where: { status: 'cancelled', deletedAt: null, cancelledAt: { gte: startOfEatDayUtc } },
       }),
       this.prisma.siteVisitReport.findMany({
-        where: { status: 'in_progress' },
+        where: { status: 'in_progress', deletedAt: null },
         select: { subCity: true },
         distinct: ['subCity'],
       }),
@@ -377,6 +395,11 @@ export class VisitsService {
 
     const userWhere: Prisma.UserWhereInput = {
       active: true,
+      ...(filters.status === 'on_site'
+        ? { siteVisitReports: { some: { status: 'in_progress', deletedAt: null } } }
+        : filters.status === 'off_site'
+          ? { siteVisitReports: { none: { status: 'in_progress', deletedAt: null } } }
+          : {}),
       ...(q
         ? {
             OR: [
@@ -386,7 +409,9 @@ export class VisitsService {
               {
                 siteVisitReports: {
                   some: {
+                    deletedAt: null,
                     OR: [
+                      { ticketNumber: { contains: q, mode: 'insensitive' } },
                       { siteName: { contains: q, mode: 'insensitive' } },
                       { siteAddress: { contains: q, mode: 'insensitive' } },
                       { permitNumber: { contains: q, mode: 'insensitive' } },
@@ -404,6 +429,7 @@ export class VisitsService {
       where: userWhere,
       include: {
         siteVisitReports: {
+          where: { deletedAt: null },
           include: visitInclude,
           orderBy: { startedAt: 'desc' },
           take: 2,
@@ -468,6 +494,14 @@ export class VisitsService {
       throw new NotFoundException('Site visit report not found.');
     }
 
+    const canSeeTrash =
+      actor.permissions.includes(PERMISSION_KEYS.VISITS_RESTORE) ||
+      actor.permissions.includes(PERMISSION_KEYS.VISITS_DELETE);
+
+    if (report.deletedAt && !canSeeTrash) {
+      throw new NotFoundException('Site visit report not found.');
+    }
+
     const canReadAll =
       actor.permissions.includes(PERMISSION_KEYS.VISITS_READ_ALL) ||
       actor.permissions.includes(PERMISSION_KEYS.VISITS_MONITOR);
@@ -477,6 +511,103 @@ export class VisitsService {
     }
 
     return this.toDto(report);
+  }
+
+  async softDelete(
+    id: string,
+    reason: string | undefined,
+    actor: AuthenticatedRequestUser,
+  ): Promise<SiteVisitReportDto> {
+    const existing = await this.prisma.siteVisitReport.findUnique({ where: { id } });
+    if (!existing || existing.deletedAt) {
+      throw new NotFoundException('Site visit report not found.');
+    }
+    if (existing.status === 'in_progress') {
+      throw new ConflictException(
+        'Cannot delete an active in-progress visit. Force-close or cancel it first.',
+      );
+    }
+
+    const cleanReason = reason?.trim() || null;
+    const updated = await this.prisma.siteVisitReport.update({
+      where: { id },
+      data: {
+        deletedAt: new Date(),
+        deletedById: actor.id,
+        deleteReason: cleanReason,
+      },
+      include: visitInclude,
+    });
+
+    await this.auditService.record({
+      actorId: actor.id,
+      action: 'VISIT_SOFT_DELETED',
+      targetType: 'SiteVisitReport',
+      targetId: id,
+      reason: cleanReason ?? undefined,
+      metadata: { ticketNumber: existing.ticketNumber, permitNumber: existing.permitNumber },
+    });
+
+    return this.toDto(updated);
+  }
+
+  async restore(id: string, actor: AuthenticatedRequestUser): Promise<SiteVisitReportDto> {
+    const existing = await this.prisma.siteVisitReport.findUnique({
+      where: { id },
+      include: {
+        projectStep: {
+          include: {
+            project: { select: { deletedAt: true } },
+            visits: {
+              where: { deletedAt: null, status: { in: ['in_progress', 'completed'] } },
+              select: { id: true },
+            },
+          },
+        },
+      },
+    });
+    if (!existing) {
+      throw new NotFoundException('Site visit report not found.');
+    }
+    if (!existing.deletedAt) {
+      throw new BadRequestException('Site visit report is not deleted.');
+    }
+
+    if (existing.projectStep) {
+      if (existing.projectStep.deletedAt || existing.projectStep.project.deletedAt) {
+        throw new ConflictException(
+          'Restore the parent project and step first before restoring this linked visit.',
+        );
+      }
+      if (
+        (existing.status === 'completed' || existing.status === 'in_progress') &&
+        existing.projectStep.visits.length > 0
+      ) {
+        throw new ConflictException(
+          'This project step was already completed by another visit while this report was in Trash.',
+        );
+      }
+    }
+
+    const updated = await this.prisma.siteVisitReport.update({
+      where: { id },
+      data: {
+        deletedAt: null,
+        deletedById: null,
+        deleteReason: null,
+      },
+      include: visitInclude,
+    });
+
+    await this.auditService.record({
+      actorId: actor.id,
+      action: 'VISIT_RESTORED',
+      targetType: 'SiteVisitReport',
+      targetId: id,
+      metadata: { ticketNumber: existing.ticketNumber, permitNumber: existing.permitNumber },
+    });
+
+    return this.toDto(updated);
   }
 
   async findAllForExport(
@@ -527,7 +658,9 @@ export class VisitsService {
   }
 
   private buildWhereClause(filters: VisitFilterParams): Prisma.SiteVisitReportWhereInput {
-    const where: Prisma.SiteVisitReportWhereInput = {};
+    const where: Prisma.SiteVisitReportWhereInput = {
+      deletedAt: filters.deletedOnly ? { not: null } : null,
+    };
     if (filters.employeeId) where.employeeId = filters.employeeId;
     if (filters.status) where.status = filters.status;
     if (filters.subCity) where.subCity = filters.subCity;
@@ -535,9 +668,15 @@ export class VisitsService {
     if (filters.permitNumber) {
       where.permitNumber = { contains: filters.permitNumber, mode: 'insensitive' };
     }
+    if (filters.overHoursOnly) {
+      const fourHoursAgo = new Date(Date.now() - 4 * 60 * 60 * 1000);
+      where.status = 'in_progress';
+      where.startedAt = { lt: fourHoursAgo };
+    }
     if (filters.search) {
       const q = filters.search.trim();
       where.OR = [
+        { ticketNumber: { contains: q, mode: 'insensitive' } },
         { siteName: { contains: q, mode: 'insensitive' } },
         { siteAddress: { contains: q, mode: 'insensitive' } },
         { permitNumber: { contains: q, mode: 'insensitive' } },
@@ -546,6 +685,7 @@ export class VisitsService {
         { employee: { fullName: { contains: q, mode: 'insensitive' } } },
         { employee: { email: { contains: q, mode: 'insensitive' } } },
         { employee: { phoneE164: { contains: q, mode: 'insensitive' } } },
+        { projectStep: { project: { projectCode: { contains: q, mode: 'insensitive' } } } },
       ];
     }
     if (filters.fromDate || filters.toDate) {

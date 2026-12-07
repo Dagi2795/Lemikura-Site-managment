@@ -42,6 +42,8 @@ export const PERMISSION_KEYS = {
   VISITS_FORCE_CLOSE: 'visits.force_close',
   VISITS_CANCEL_ANY: 'visits.cancel_any',
   VISITS_CORRECT_TIME: 'visits.correct_time',
+  VISITS_DELETE: 'visits.delete',
+  VISITS_RESTORE: 'visits.restore',
 
   AUDIT_READ: 'audit.read',
   EXPORTS_CREATE: 'exports.create',
@@ -50,6 +52,8 @@ export const PERMISSION_KEYS = {
   PROJECTS_CREATE: 'projects.create',
   PROJECTS_UPDATE: 'projects.update',
   PROJECTS_UPDATE_STEP: 'projects.update_step',
+  PROJECTS_DELETE: 'projects.delete',
+  PROJECTS_RESTORE: 'projects.restore',
 } as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[keyof typeof PERMISSION_KEYS];
@@ -189,6 +193,16 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     description: 'Correct visit start/finish timestamps with mandatory audit reason',
   },
   {
+    code: PERMISSION_KEYS.VISITS_DELETE,
+    category: 'Site Visits (Governance)',
+    description: 'Soft-delete closed site visit reports (move to Trash)',
+  },
+  {
+    code: PERMISSION_KEYS.VISITS_RESTORE,
+    category: 'Site Visits (Governance)',
+    description: 'View Trash and restore soft-deleted site visit reports',
+  },
+  {
     code: PERMISSION_KEYS.AUDIT_READ,
     category: 'Audit & Exports',
     description: 'Inspect immutable system audit logs',
@@ -218,6 +232,16 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     code: PERMISSION_KEYS.PROJECTS_UPDATE_STEP,
     category: 'Projects',
     description: 'Edit or rename inspection steps on projects',
+  },
+  {
+    code: PERMISSION_KEYS.PROJECTS_DELETE,
+    category: 'Projects',
+    description: 'Soft-delete projects and inspection steps (move to Trash)',
+  },
+  {
+    code: PERMISSION_KEYS.PROJECTS_RESTORE,
+    category: 'Projects',
+    description: 'View Trash and restore soft-deleted projects and steps',
   },
 ] as const;
 
@@ -302,6 +326,7 @@ export interface PermissionDto {
 
 export interface SiteVisitReportDto {
   id: string;
+  ticketNumber: string;
   employeeId: string;
   employeeName: string;
   employeePhoneE164: string | null;
@@ -328,8 +353,12 @@ export interface SiteVisitReportDto {
   originalStartedAt: string | null;
   originalFinishedAt: string | null;
   projectStepId?: string | null;
+  projectCode?: string | null;
   projectName?: string | null;
   projectStepNumber?: number | null;
+  deletedAt?: string | null;
+  deletedByName?: string | null;
+  deleteReason?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -339,16 +368,22 @@ export type ProjectStepStatus = 'pending' | 'in_progress' | 'completed';
 export interface ProjectStepDto {
   id: string;
   projectId: string;
+  projectCode?: string;
+  projectName?: string;
   stepNumber: number;
   title: string;
   status: ProjectStepStatus;
   activeVisit: SiteVisitReportDto | null;
   completedVisit: SiteVisitReportDto | null;
   lastVisit: SiteVisitReportDto | null;
+  deletedAt?: string | null;
+  deletedByName?: string | null;
+  deleteReason?: string | null;
 }
 
 export interface ProjectSummaryDto {
   id: string;
+  projectCode: string;
   name: string;
   permitNumber: string;
   siteAddress: string;
@@ -360,12 +395,16 @@ export interface ProjectSummaryDto {
   progressPercent: number;
   createdById: string;
   createdByName: string;
+  deletedAt?: string | null;
+  deletedByName?: string | null;
+  deleteReason?: string | null;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface ProjectDetailDto extends ProjectSummaryDto {
   steps: ProjectStepDto[];
+  deletedSteps?: ProjectStepDto[];
 }
 
 export interface PaginatedResponse<T> {
@@ -426,6 +465,8 @@ export interface VisitFilterParams {
   status?: VisitStatus;
   fromDate?: string;
   toDate?: string;
+  overHoursOnly?: boolean;
+  deletedOnly?: boolean;
   sortBy?: 'startedAt' | 'finishedAt' | 'createdAt';
   sortOrder?: 'asc' | 'desc';
   page?: number;
@@ -445,6 +486,10 @@ export interface AuditFilterParams {
 
 export interface ProjectFilterParams {
   search?: string;
+  woreda?: string;
+  status?: 'all' | 'in_progress' | 'completed' | 'pending';
+  mineOnly?: boolean;
+  deletedOnly?: boolean;
   page?: number;
   pageSize?: number;
 }

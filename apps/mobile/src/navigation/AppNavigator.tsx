@@ -23,6 +23,7 @@ import { ReportsHistoryScreen } from '../screens/ReportsHistoryScreen';
 import { RoleDetailScreen } from '../screens/RoleDetailScreen';
 import { RolesListScreen } from '../screens/RolesListScreen';
 import { StartSiteVisitScreen } from '../screens/StartSiteVisitScreen';
+import { TrashScreen } from '../screens/TrashScreen';
 import { UserFormScreen } from '../screens/UserFormScreen';
 import { UsersListScreen } from '../screens/UsersListScreen';
 import { VisitDetailScreen } from '../screens/VisitDetailScreen';
@@ -212,6 +213,8 @@ export function AppNavigator() {
     PERMISSION_KEYS.ROLES_READ,
     PERMISSION_KEYS.AUDIT_READ,
     PERMISSION_KEYS.VISITS_READ_ALL,
+    PERMISSION_KEYS.PROJECTS_RESTORE,
+    PERMISSION_KEYS.VISITS_RESTORE,
   ]);
 
   return (
@@ -303,6 +306,11 @@ export function AppNavigator() {
               name="AuditLogs"
               component={AuditLogsScreen}
               options={{ title: 'Audit Logs' }}
+            />
+            <Stack.Screen
+              name="Trash"
+              component={TrashScreen}
+              options={{ title: 'Recycle Bin (Trash)' }}
             />
           </>
         )}

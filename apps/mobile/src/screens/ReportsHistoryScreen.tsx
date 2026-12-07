@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_SUB_CITY, PERMISSION_KEYS, type VisitStatus } from '@repo/shared-types';
 import { formatAddisAbabaDateTime, formatDuration } from '@repo/validation';
+import { ApiClientError } from '@repo/api-client';
 import {
   Avatar,
+  Badge,
   Button,
   Card,
   Chip,
@@ -25,8 +27,8 @@ import {
   downloadAndShareVisitExport,
   downloadVisitExportToDevice,
 } from '../lib/api';
-import { hasPermission, useAuthStore } from '../store/authStore';
-import { useResponsiveLayout } from '../theme/responsive';
+import { hasAnyPermission, hasPermission, useAuthStore } from '../store/authStore';
+import { useDebouncedValue, useResponsiveLayout } from '../theme/responsive';
 import { colors, radii, spacing } from '../theme/tokens';
 
 export function ReportsHistoryScreen({
@@ -35,23 +37,32 @@ export function ReportsHistoryScreen({
   navigation: { navigate: (route: string, params?: Record<string, unknown>) => void };
 }) {
   const user = useAuthStore((s) => s.user);
+  const queryClient = useQueryClient();
   const canReadAll = hasPermission(user, PERMISSION_KEYS.VISITS_READ_ALL);
   const canExport = hasPermission(user, PERMISSION_KEYS.EXPORTS_CREATE);
+  const canRestoreVisit = hasPermission(user, PERMISSION_KEYS.VISITS_RESTORE);
+  const canSeeTrash =
+    canReadAll &&
+    hasAnyPermission(user, [PERMISSION_KEYS.VISITS_DELETE, PERMISSION_KEYS.VISITS_RESTORE]);
   const { twoColWhenTablet, sectionGap } = useResponsiveLayout();
 
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [status, setStatus] = useState<VisitStatus | undefined>(undefined);
+  const [deletedOnly, setDeletedOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
   const [exportFeedback, setExportFeedback] = useState<{
     kind: 'success' | 'error';
     text: string;
   } | null>(null);
 
   const filters = {
-    search: search.trim() || undefined,
-    status,
+    search: debouncedSearch.trim() || undefined,
+    status: deletedOnly ? undefined : status,
+    deletedOnly: deletedOnly ? true : undefined,
     subCity: DEFAULT_SUB_CITY,
     page,
     pageSize: 15,
@@ -61,6 +72,27 @@ export function ReportsHistoryScreen({
     queryKey: ['visits', 'history', canReadAll, filters],
     queryFn: () => (canReadAll ? apiClient.visits.listAll(filters) : apiClient.visits.my(filters)),
   });
+
+  async function handleRestoreVisit(id: string, ticketNumber: string) {
+    setRestoringId(id);
+    setExportFeedback(null);
+    try {
+      await apiClient.visits.restore(id);
+      setExportFeedback({ kind: 'success', text: `Restored ${ticketNumber}.` });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['visits'] }),
+        queryClient.invalidateQueries({ queryKey: ['projects'] }),
+        queryClient.invalidateQueries({ queryKey: ['auditLogs'] }),
+      ]);
+    } catch (error) {
+      setExportFeedback({
+        kind: 'error',
+        text: error instanceof ApiClientError ? error.message : 'Restore failed.',
+      });
+    } finally {
+      setRestoringId(null);
+    }
+  }
 
   async function runExport(mode: 'download' | 'share', format: 'csv' | 'pdf') {
     setExportFeedback(null);
@@ -125,19 +157,43 @@ export function ReportsHistoryScreen({
             setSearch(v);
             setPage(1);
           }}
-          placeholder="Search employee, permit, woreda, or site..."
+          placeholder="Search ticket (LK-TKT-...), employee, permit, woreda, or site..."
         />
 
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <Chip
-            label="All Status"
-            icon="list-alt"
-            selected={!status}
-            onPress={() => {
-              setStatus(undefined);
-              setPage(1);
-            }}
-          />
+          {canSeeTrash ? (
+            <>
+              <Chip
+                label="Active"
+                icon="summarize"
+                selected={!deletedOnly}
+                onPress={() => {
+                  setDeletedOnly(false);
+                  setPage(1);
+                }}
+              />
+              <Chip
+                label="Trash"
+                icon="delete-outline"
+                selected={deletedOnly}
+                onPress={() => {
+                  setDeletedOnly(true);
+                  setPage(1);
+                }}
+              />
+            </>
+          ) : null}
+          {!deletedOnly ? (
+            <>
+              <Chip
+                label="All Status"
+                icon="list-alt"
+                selected={!status}
+                onPress={() => {
+                  setStatus(undefined);
+                  setPage(1);
+                }}
+              />
           <Chip
             label="Completed"
             icon="check-circle-outline"
@@ -156,15 +212,17 @@ export function ReportsHistoryScreen({
               setPage(1);
             }}
           />
-          <Chip
-            label="Cancelled"
-            icon="cancel"
-            selected={status === 'cancelled'}
-            onPress={() => {
-              setStatus('cancelled');
-              setPage(1);
-            }}
-          />
+              <Chip
+                label="Cancelled"
+                icon="cancel"
+                selected={status === 'cancelled'}
+                onPress={() => {
+                  setStatus('cancelled');
+                  setPage(1);
+                }}
+              />
+            </>
+          ) : null}
         </ScrollView>
 
         {exportFeedback ? (
@@ -222,13 +280,34 @@ export function ReportsHistoryScreen({
                     <View style={styles.metaStrip}>
                       <View style={styles.metaItem}>
                         <MaterialIcons name="confirmation-number" size={14} color={colors.secondary} />
-                        <Text style={styles.metaMono} numberOfLines={1}>{visit.permitNumber}</Text>
+                        <Text style={styles.metaMono} numberOfLines={1}>
+                          {visit.ticketNumber} · {visit.permitNumber}
+                        </Text>
                       </View>
                       <View style={styles.metaItem}>
                         <MaterialIcons name="place" size={14} color={colors.onSurfaceVariant} />
                         <Text style={styles.metaText}>Woreda {visit.woreda}</Text>
                       </View>
                     </View>
+
+                    {deletedOnly ? (
+                      <View style={{ gap: spacing.xs }}>
+                        <Badge
+                          label={`Deleted by ${visit.deletedByName ?? 'Admin'}`}
+                          variant="error"
+                        />
+                        {canRestoreVisit ? (
+                          <Button
+                            label="Restore Report"
+                            icon="restore-from-trash"
+                            variant="accent"
+                            compact
+                            loading={restoringId === visit.id}
+                            onPress={() => void handleRestoreVisit(visit.id, visit.ticketNumber)}
+                          />
+                        ) : null}
+                      </View>
+                    ) : null}
 
                     <View style={styles.rowBetween}>
                       <View style={[styles.metaItem, { flex: 1, minWidth: 0 }]}>

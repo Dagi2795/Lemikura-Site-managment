@@ -23,4 +23,5 @@ export type RootStackParamList = {
   RoleDetail: { roleId: string };
   PermissionsCatalog: undefined;
   AuditLogs: undefined;
+  Trash: undefined;
 };

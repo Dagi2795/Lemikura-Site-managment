@@ -1,10 +1,21 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { PERMISSION_KEYS } from '@repo/shared-types';
 import {
   createProjectSchema,
   projectFilterSchema,
   renameProjectStepSchema,
+  softDeleteSchema,
   updateProjectSchema,
 } from '@repo/validation';
 import {
@@ -26,14 +37,31 @@ export class ProjectsController {
   list(
     @Query(new ZodValidationPipe(projectFilterSchema))
     query: ReturnType<typeof projectFilterSchema.parse>,
+    @CurrentUser() actor: AuthenticatedRequestUser,
   ) {
-    return this.projectsService.list(query);
+    if (
+      query.deletedOnly &&
+      !actor.permissions.includes(PERMISSION_KEYS.PROJECTS_RESTORE) &&
+      !actor.permissions.includes(PERMISSION_KEYS.PROJECTS_DELETE)
+    ) {
+      throw new ForbiddenException('You do not have permission to view deleted projects.');
+    }
+    return this.projectsService.list(query, actor);
+  }
+
+  @Get('trash/steps')
+  @RequirePermissions(PERMISSION_KEYS.PROJECTS_RESTORE)
+  listDeletedSteps(
+    @Query(new ZodValidationPipe(projectFilterSchema))
+    query: ReturnType<typeof projectFilterSchema.parse>,
+  ) {
+    return this.projectsService.listDeletedSteps(query);
   }
 
   @Get(':id')
   @RequirePermissions(PERMISSION_KEYS.PROJECTS_READ)
-  get(@Param('id') id: string) {
-    return this.projectsService.getById(id);
+  get(@Param('id') id: string, @CurrentUser() actor: AuthenticatedRequestUser) {
+    return this.projectsService.getById(id, actor);
   }
 
   @Post()
@@ -57,6 +85,23 @@ export class ProjectsController {
     return this.projectsService.update(id, body, actor);
   }
 
+  @Delete(':id')
+  @RequirePermissions(PERMISSION_KEYS.PROJECTS_DELETE)
+  softDelete(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(softDeleteSchema))
+    body: ReturnType<typeof softDeleteSchema.parse>,
+    @CurrentUser() actor: AuthenticatedRequestUser,
+  ) {
+    return this.projectsService.softDelete(id, body.reason, actor);
+  }
+
+  @Post(':id/restore')
+  @RequirePermissions(PERMISSION_KEYS.PROJECTS_RESTORE)
+  restore(@Param('id') id: string, @CurrentUser() actor: AuthenticatedRequestUser) {
+    return this.projectsService.restore(id, actor);
+  }
+
   @Patch(':id/steps/:stepId')
   @RequirePermissions(PERMISSION_KEYS.PROJECTS_UPDATE_STEP)
   renameStep(
@@ -67,5 +112,27 @@ export class ProjectsController {
     @CurrentUser() actor: AuthenticatedRequestUser,
   ) {
     return this.projectsService.renameStep(id, stepId, body.title, actor);
+  }
+
+  @Delete(':id/steps/:stepId')
+  @RequirePermissions(PERMISSION_KEYS.PROJECTS_DELETE)
+  softDeleteStep(
+    @Param('id') id: string,
+    @Param('stepId') stepId: string,
+    @Body(new ZodValidationPipe(softDeleteSchema))
+    body: ReturnType<typeof softDeleteSchema.parse>,
+    @CurrentUser() actor: AuthenticatedRequestUser,
+  ) {
+    return this.projectsService.softDeleteStep(id, stepId, body.reason, actor);
+  }
+
+  @Post(':id/steps/:stepId/restore')
+  @RequirePermissions(PERMISSION_KEYS.PROJECTS_RESTORE)
+  restoreStep(
+    @Param('id') id: string,
+    @Param('stepId') stepId: string,
+    @CurrentUser() actor: AuthenticatedRequestUser,
+  ) {
+    return this.projectsService.restoreStep(id, stepId, actor);
   }
 }

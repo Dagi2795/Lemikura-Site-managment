@@ -164,6 +164,7 @@ test('ExportsService generates EAT-labeled CSV and real PDF binary and audits ex
     findAllForExport: async () => [
       {
         id: 'v1',
+        ticketNumber: 'LK-TKT-000001',
         employeeId: 'u1',
         employeeName: 'Dawit Tadesse',
         employeePhoneE164: '+251911234567',

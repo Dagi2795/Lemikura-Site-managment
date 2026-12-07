@@ -35,11 +35,11 @@ import {
 } from '../components/ui';
 import { apiClient } from '../lib/api';
 import { hasPermission, useAuthStore } from '../store/authStore';
-import { useResponsiveLayout } from '../theme/responsive';
+import { useDebouncedValue, useResponsiveLayout } from '../theme/responsive';
 import { colors, radii, spacing } from '../theme/tokens';
 
 type InterventionKind = 'force-close' | 'cancel' | 'correct-time';
-type MonitorTab = 'whereabouts' | 'in_progress' | 'all' | 'completed' | 'cancelled';
+type MonitorTab = 'whereabouts' | 'in_progress' | 'stale' | 'all' | 'completed' | 'cancelled';
 
 export function LiveMonitoringScreen({
   navigation,
@@ -51,6 +51,7 @@ export function LiveMonitoringScreen({
   const { isCompact, twoColWhenTablet, sectionGap } = useResponsiveLayout();
 
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [activeTab, setActiveTab] = useState<MonitorTab>('whereabouts');
   const [selectedVisit, setSelectedVisit] = useState<SiteVisitReportDto | null>(null);
   const [actionKind, setActionKind] = useState<InterventionKind>('force-close');
@@ -66,10 +67,10 @@ export function LiveMonitoringScreen({
   const canReadAll = hasPermission(user, PERMISSION_KEYS.VISITS_READ_ALL);
 
   const whereaboutsQuery = useQuery({
-    queryKey: ['visits', 'whereabouts', 'monitor', search],
+    queryKey: ['visits', 'whereabouts', 'monitor', debouncedSearch],
     queryFn: () =>
       apiClient.visits.whereabouts({
-        search: search.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
         page: 1,
         pageSize: 50,
       }),
@@ -77,10 +78,10 @@ export function LiveMonitoringScreen({
   });
 
   const visitsQuery = useQuery({
-    queryKey: ['visits', 'monitoring', { search, activeTab, canReadAll }],
+    queryKey: ['visits', 'monitoring', { search: debouncedSearch, activeTab, canReadAll }],
     queryFn: () => {
       const statusFilter: VisitStatus | undefined =
-        activeTab === 'in_progress'
+        activeTab === 'in_progress' || activeTab === 'stale'
           ? 'in_progress'
           : activeTab === 'completed'
             ? 'completed'
@@ -88,15 +89,16 @@ export function LiveMonitoringScreen({
               ? 'cancelled'
               : undefined;
 
-      if (activeTab === 'in_progress' || !canReadAll) {
+      if (activeTab === 'in_progress' || activeTab === 'stale' || !canReadAll) {
         return apiClient.visits.active({
-          search: search.trim() || undefined,
+          search: debouncedSearch.trim() || undefined,
+          overHoursOnly: activeTab === 'stale' ? true : undefined,
           page: 1,
           pageSize: 50,
         });
       }
       return apiClient.visits.listAll({
-        search: search.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
         status: statusFilter,
         page: 1,
         pageSize: 50,
@@ -176,7 +178,7 @@ export function LiveMonitoringScreen({
         <SearchBar
           value={search}
           onChangeText={setSearch}
-          placeholder="Search employee, phone, site, woreda, or permit..."
+          placeholder="Search ticket (LK-TKT-...), employee, phone, site, woreda, or permit..."
         />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           <Chip
@@ -190,6 +192,12 @@ export function LiveMonitoringScreen({
             icon="timelapse"
             selected={activeTab === 'in_progress'}
             onPress={() => setActiveTab('in_progress')}
+          />
+          <Chip
+            label="Stale > 4h"
+            icon="warning-amber"
+            selected={activeTab === 'stale'}
+            onPress={() => setActiveTab('stale')}
           />
           {canReadAll ? (
             <>
@@ -301,7 +309,7 @@ export function LiveMonitoringScreen({
                           <View style={styles.metaInlineRow}>
                             <MaterialIcons name="location-on" size={14} color={colors.accent} />
                             <Text style={styles.metaInlineText} numberOfLines={1}>
-                              {emp.activeVisit.subCity}, Woreda {emp.activeVisit.woreda} ·{' '}
+                              {emp.activeVisit.ticketNumber} · {emp.activeVisit.subCity}, Woreda {emp.activeVisit.woreda} ·{' '}
                               {emp.activeVisit.permitNumber}
                             </Text>
                           </View>
@@ -418,7 +426,9 @@ export function LiveMonitoringScreen({
                     <View style={styles.rowBetween}>
                       <View style={styles.metaInlineRow}>
                         <MaterialIcons name="confirmation-number" size={14} color={colors.secondary} />
-                        <Text style={styles.metaMono} numberOfLines={1}>{visit.permitNumber}</Text>
+                        <Text style={styles.metaMono} numberOfLines={1}>
+                          {visit.ticketNumber} · {visit.permitNumber}
+                        </Text>
                       </View>
                       <Text style={[styles.metaMono, { color: colors.accent }]}>
                         {formatDuration(visit.startedAt, visit.finishedAt)}

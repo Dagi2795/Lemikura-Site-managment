@@ -6,11 +6,12 @@ export const visitInclude = {
   cancelledBy: { select: { id: true, fullName: true } },
   forceClosedBy: { select: { id: true, fullName: true } },
   correctedBy: { select: { id: true, fullName: true } },
+  deletedBy: { select: { id: true, fullName: true } },
   projectStep: {
     select: {
       id: true,
       stepNumber: true,
-      project: { select: { id: true, name: true } },
+      project: { select: { id: true, projectCode: true, name: true } },
     },
   },
 } satisfies Prisma.SiteVisitReportInclude;
@@ -23,6 +24,7 @@ export type VisitWithRelations = Prisma.SiteVisitReportGetPayload<{ include: typ
 export function mapVisitToDto(row: VisitWithRelations): SiteVisitReportDto {
   return {
     id: row.id,
+    ticketNumber: row.ticketNumber ?? `LK-TKT-${row.id.slice(-6).toUpperCase()}`,
     employeeId: row.employeeId,
     employeeName: row.employee.fullName,
     employeePhoneE164: row.employee.phoneE164,
@@ -49,8 +51,12 @@ export function mapVisitToDto(row: VisitWithRelations): SiteVisitReportDto {
     originalStartedAt: row.originalStartedAt?.toISOString() ?? null,
     originalFinishedAt: row.originalFinishedAt?.toISOString() ?? null,
     projectStepId: row.projectStep?.id ?? row.projectStepId ?? null,
+    projectCode: row.projectStep?.project.projectCode ?? null,
     projectName: row.projectStep?.project.name ?? null,
     projectStepNumber: row.projectStep?.stepNumber ?? null,
+    deletedAt: row.deletedAt?.toISOString() ?? null,
+    deletedByName: row.deletedBy?.fullName ?? null,
+    deleteReason: row.deleteReason ?? null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

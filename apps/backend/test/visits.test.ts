@@ -70,6 +70,7 @@ test('VisitsService preserves originalStartedAt on timestamp correction and writ
         updatedData = data;
         return {
           id: 'visit-1',
+          ticketNumber: 'LK-TKT-000001',
           employeeId: 'emp-1',
           employee: { id: 'emp-1', fullName: 'Dawit Tadesse', phoneE164: '+251911223344' },
           permitNumber: 'AA-BL-2026-04182',
@@ -151,6 +152,7 @@ test('VisitsService listEmployeeWhereabouts shows on_site employees first and la
           siteVisitReports: [
             {
               id: 'v-old',
+              ticketNumber: 'LK-TKT-000002',
               employeeId: 'emp-off',
               employee: { id: 'emp-off', fullName: 'Abebe Kebede', phoneE164: '+251911111111' },
               permitNumber: 'AA-LK-2026-01001',
@@ -189,6 +191,7 @@ test('VisitsService listEmployeeWhereabouts shows on_site employees first and la
           siteVisitReports: [
             {
               id: 'v-active',
+              ticketNumber: 'LK-TKT-000003',
               employeeId: 'emp-on',
               employee: { id: 'emp-on', fullName: 'Dawit Tadesse', phoneE164: '+251911223344' },
               permitNumber: 'AA-LK-2026-04182',
@@ -231,4 +234,116 @@ test('VisitsService listEmployeeWhereabouts shows on_site employees first and la
   assert.equal(res.items[1]?.fullName, 'Abebe Kebede');
   assert.equal(res.items[1]?.status, 'off_site');
   assert.equal(res.items[1]?.lastVisit?.siteName, 'Summit Plaza');
+});
+
+test('VisitsService softDelete blocks in-progress visits and restore clears deletedAt', async () => {
+  const now = new Date('2026-12-07T10:00:00.000Z');
+  let rowState: {
+    status: 'in_progress' | 'completed';
+    deletedAt: Date | null;
+    deletedById: string | null;
+    deleteReason: string | null;
+  } = {
+    status: 'in_progress',
+    deletedAt: null,
+    deletedById: null,
+    deleteReason: null,
+  };
+
+  const prismaMock = {
+    siteVisitReport: {
+      findUnique: async () => ({
+        id: 'visit-1',
+        ticketNumber: 'LK-TKT-000001',
+        employeeId: 'emp-1',
+        permitNumber: 'AA-LK-2026-04182',
+        siteName: 'Ayat Commercial',
+        siteAddress: 'Ayat Rd',
+        subCity: 'Lemi Kura',
+        woreda: '03',
+        purpose: 'Slab check',
+        notes: null,
+        completionNotes: null,
+        status: rowState.status,
+        startedAt: now,
+        finishedAt: rowState.status === 'completed' ? now : null,
+        cancelledAt: null,
+        cancelReason: null,
+        cancelledBy: null,
+        forceClosedAt: null,
+        forceCloseReason: null,
+        forceClosedBy: null,
+        correctedAt: null,
+        correctionReason: null,
+        correctedBy: null,
+        originalStartedAt: null,
+        originalFinishedAt: null,
+        deletedAt: rowState.deletedAt,
+        deletedBy: null,
+        deleteReason: rowState.deleteReason,
+        projectStepId: null,
+        projectStep: null,
+        createdAt: now,
+        updatedAt: now,
+      }),
+      update: async ({
+        data,
+      }: {
+        data: { deletedAt: Date | null; deletedById: string | null; deleteReason: string | null };
+      }) => {
+        rowState = { ...rowState, ...data };
+        return {
+          id: 'visit-1',
+          ticketNumber: 'LK-TKT-000001',
+          employeeId: 'emp-1',
+          employee: { id: 'emp-1', fullName: 'Dawit Tadesse', phoneE164: '+251911223344' },
+          permitNumber: 'AA-LK-2026-04182',
+          siteName: 'Ayat Commercial',
+          siteAddress: 'Ayat Rd',
+          subCity: 'Lemi Kura',
+          woreda: '03',
+          purpose: 'Slab check',
+          notes: null,
+          completionNotes: null,
+          status: rowState.status,
+          startedAt: now,
+          finishedAt: now,
+          cancelledAt: null,
+          cancelReason: null,
+          cancelledBy: null,
+          forceClosedAt: null,
+          forceCloseReason: null,
+          forceClosedBy: null,
+          correctedAt: null,
+          correctionReason: null,
+          correctedBy: null,
+          originalStartedAt: null,
+          originalFinishedAt: null,
+          deletedAt: rowState.deletedAt,
+          deletedBy: rowState.deletedById ? { id: rowState.deletedById, fullName: 'Admin User' } : null,
+          deleteReason: rowState.deleteReason,
+          projectStepId: null,
+          projectStep: null,
+          createdAt: now,
+          updatedAt: now,
+        };
+      },
+    },
+  };
+
+  const adminActor = makeActor([PERMISSION_KEYS.VISITS_DELETE, PERMISSION_KEYS.VISITS_RESTORE]);
+  const service = new VisitsService(prismaMock as never, { record: async () => undefined } as never);
+
+  // Active in-progress visit cannot be soft-deleted
+  await assert.rejects(() => service.softDelete('visit-1', 'Duplicate', adminActor), ConflictException);
+
+  // Completed visit can be soft-deleted and restored
+  rowState.status = 'completed';
+  const deleted = await service.softDelete('visit-1', 'Duplicate entry', adminActor);
+  assert.ok(deleted.deletedAt);
+  assert.equal(deleted.deleteReason, 'Duplicate entry');
+
+  const restored = await service.restore('visit-1', adminActor);
+  assert.equal(restored.deletedAt, null);
+  assert.equal(restored.deleteReason, null);
 });

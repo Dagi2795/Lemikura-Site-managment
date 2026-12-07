@@ -44,12 +44,23 @@ export function ProjectDetailScreen({
   const canStartVisit = hasPermission(user, PERMISSION_KEYS.VISITS_START);
   const canEditProject = hasPermission(user, PERMISSION_KEYS.PROJECTS_UPDATE);
   const canRenameStep = hasPermission(user, PERMISSION_KEYS.PROJECTS_UPDATE_STEP);
+  const canDeleteProject = hasPermission(user, PERMISSION_KEYS.PROJECTS_DELETE);
+  const canRestoreProject = hasPermission(user, PERMISSION_KEYS.PROJECTS_RESTORE);
   const { twoColWhenTablet, scaleSize, isCompact } = useResponsiveLayout();
 
   const [editingStep, setEditingStep] = useState<ProjectStepDto | null>(null);
   const [stepTitleInput, setStepTitleInput] = useState('');
   const [renameError, setRenameError] = useState<string | null>(null);
   const [savingRename, setSavingRename] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState<
+    | { kind: 'project' }
+    | { kind: 'step'; step: ProjectStepDto }
+    | null
+  >(null);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [busyDeleteRestore, setBusyDeleteRestore] = useState(false);
 
   const [editProjectVisible, setEditProjectVisible] = useState(false);
   const [editName, setEditName] = useState('');
@@ -133,6 +144,70 @@ export function ProjectDetailScreen({
     }
   }
 
+  async function handleConfirmSoftDelete() {
+    if (!deleteTarget) return;
+    setDeleteError(null);
+    setBusyDeleteRestore(true);
+    try {
+      const reason = deleteReason.trim() || undefined;
+      if (deleteTarget.kind === 'project') {
+        await apiClient.projects.softDelete(projectId, reason);
+        setDeleteTarget(null);
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['projects'] }),
+          queryClient.invalidateQueries({ queryKey: ['auditLogs'] }),
+        ]);
+        navigation.goBack();
+      } else {
+        const updated = await apiClient.projects.softDeleteStep(
+          projectId,
+          deleteTarget.step.id,
+          reason,
+        );
+        queryClient.setQueryData(['projects', 'detail', projectId], updated);
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['projects', 'list'] }),
+          queryClient.invalidateQueries({ queryKey: ['projects', 'trash'] }),
+          queryClient.invalidateQueries({ queryKey: ['auditLogs'] }),
+        ]);
+        setDeleteTarget(null);
+      }
+    } catch (error) {
+      setDeleteError(error instanceof ApiClientError ? error.message : 'Soft delete failed.');
+    } finally {
+      setBusyDeleteRestore(false);
+    }
+  }
+
+  async function handleRestoreProject() {
+    setBusyDeleteRestore(true);
+    try {
+      const restored = await apiClient.projects.restore(projectId);
+      queryClient.setQueryData(['projects', 'detail', projectId], restored);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['projects'] }),
+        queryClient.invalidateQueries({ queryKey: ['auditLogs'] }),
+      ]);
+    } finally {
+      setBusyDeleteRestore(false);
+    }
+  }
+
+  async function handleRestoreStep(stepId: string) {
+    setBusyDeleteRestore(true);
+    try {
+      const updated = await apiClient.projects.restoreStep(projectId, stepId);
+      queryClient.setQueryData(['projects', 'detail', projectId], updated);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['projects', 'list'] }),
+        queryClient.invalidateQueries({ queryKey: ['projects', 'trash'] }),
+        queryClient.invalidateQueries({ queryKey: ['auditLogs'] }),
+      ]);
+    } finally {
+      setBusyDeleteRestore(false);
+    }
+  }
+
   async function handleSaveStepName() {
     if (!editingStep) return;
     setRenameError(null);
@@ -201,10 +276,25 @@ export function ProjectDetailScreen({
           <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
         }
       >
+        {project.deletedAt ? (
+          <NoticeBanner
+            variant="error"
+            icon="delete-outline"
+            title={`In Trash (Deleted by ${project.deletedByName ?? 'Admin'})`}
+            message={
+              project.deleteReason
+                ? `Reason: ${project.deleteReason}. Restore below to reactivate.`
+                : 'This project is soft-deleted and hidden from active tracking.'
+            }
+          />
+        ) : null}
+
         <View style={[styles.heroCard, cardShadow]}>
           <View style={styles.heroTopRow}>
             <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-              <Text style={styles.heroOverline}>PROJECT PROGRESS</Text>
+              <Text style={styles.heroOverline}>
+                PROJECT PROGRESS · {project.projectCode}
+              </Text>
               <Text style={[styles.heroTitle, { fontSize: scaleSize(19) }]}>{project.name}</Text>
               <Text style={styles.heroSub}>Permit {project.permitNumber}</Text>
             </View>
@@ -265,6 +355,7 @@ export function ProjectDetailScreen({
             ) : null}
           </View>
           <View style={{ gap: 2 }}>
+            <InfoRow label="Project Code" value={project.projectCode} icon="qr-code-2" mono />
             <InfoRow label="Permit Number" value={project.permitNumber} icon="confirmation-number" mono />
             <InfoRow label="Address" value={project.siteAddress} icon="place" />
             <InfoRow
@@ -332,7 +423,7 @@ export function ProjectDetailScreen({
                         <Text style={styles.stepTitle} numberOfLines={2}>
                           {step.title}
                         </Text>
-                        {canRenameStep ? (
+                        {canRenameStep && !project.deletedAt ? (
                           <Pressable
                             accessibilityRole="button"
                             accessibilityLabel={`Edit ${step.title}`}
@@ -343,12 +434,27 @@ export function ProjectDetailScreen({
                             <MaterialIcons name="edit" size={14} color={colors.secondary} />
                           </Pressable>
                         ) : null}
+                        {canDeleteProject && !project.deletedAt && !isActive && project.totalSteps > 1 ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Move ${step.title} to Trash`}
+                            hitSlop={8}
+                            style={styles.deleteStepBtn}
+                            onPress={() => {
+                              setDeleteReason('');
+                              setDeleteError(null);
+                              setDeleteTarget({ kind: 'step', step });
+                            }}
+                          >
+                            <MaterialIcons name="delete-outline" size={14} color={colors.error} />
+                          </Pressable>
+                        ) : null}
                       </View>
                       <Text style={styles.stepSub} numberOfLines={1}>
                         {isCompleted && visit
-                          ? `${visit.employeeName} · ${formatDuration(visit.startedAt, visit.finishedAt)}`
+                          ? `${visit.ticketNumber} · ${visit.employeeName} · ${formatDuration(visit.startedAt, visit.finishedAt)}`
                           : isActive && visit
-                            ? `Active: ${visit.employeeName}`
+                            ? `${visit.ticketNumber} · Active: ${visit.employeeName}`
                             : step.lastVisit?.status === 'cancelled'
                               ? 'Previous visit cancelled · Ready to retry'
                               : 'Tap below to start visit'}
@@ -385,7 +491,7 @@ export function ProjectDetailScreen({
                       })
                     }
                   />
-                ) : canStartVisit ? (
+                ) : canStartVisit && !project.deletedAt ? (
                   <Button
                     label={`Start Visit (${step.title})`}
                     icon="play-arrow"
@@ -406,6 +512,64 @@ export function ProjectDetailScreen({
             );
           })}
         </ResponsiveGrid>
+
+        {canRestoreProject && (project.deletedSteps?.length ?? 0) > 0 ? (
+          <View style={{ gap: spacing.sm }}>
+            <SectionHeader
+              title="Deleted Steps (Trash)"
+              count={project.deletedSteps?.length ?? 0}
+            />
+            {(project.deletedSteps ?? []).map((delStep) => (
+              <Card key={delStep.id} style={{ gap: spacing.xs }}>
+                <View style={styles.stepHeader}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={styles.stepTitle}>
+                      Step {delStep.stepNumber}: {delStep.title}
+                    </Text>
+                    <Text style={styles.stepSub}>
+                      Deleted by {delStep.deletedByName ?? 'Admin'} ·{' '}
+                      {delStep.deletedAt ? formatAddisAbabaDateTime(delStep.deletedAt, 'am') : ''}
+                    </Text>
+                    {delStep.deleteReason ? (
+                      <Text style={[styles.stepSub, { color: colors.error }]}>
+                        Reason: {delStep.deleteReason}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Button
+                    label="Restore"
+                    icon="restore"
+                    variant="accent"
+                    compact
+                    loading={busyDeleteRestore}
+                    onPress={() => void handleRestoreStep(delStep.id)}
+                  />
+                </View>
+              </Card>
+            ))}
+          </View>
+        ) : null}
+
+        {project.deletedAt && canRestoreProject ? (
+          <Button
+            label="Restore Project from Trash"
+            icon="restore-from-trash"
+            variant="accent"
+            loading={busyDeleteRestore}
+            onPress={() => void handleRestoreProject()}
+          />
+        ) : !project.deletedAt && canDeleteProject ? (
+          <Button
+            label="Move Project to Trash"
+            icon="delete-outline"
+            variant="destructive"
+            onPress={() => {
+              setDeleteReason('');
+              setDeleteError(null);
+              setDeleteTarget({ kind: 'project' });
+            }}
+          />
+        ) : null}
       </ResponsiveScrollBody>
 
       <ModalDialog
@@ -591,6 +755,52 @@ export function ProjectDetailScreen({
           <NoticeBanner variant="error" icon="error-outline" message={editSubmitError} />
         ) : null}
       </ModalDialog>
+
+      <ModalDialog
+        visible={deleteTarget !== null}
+        title={
+          deleteTarget?.kind === 'project'
+            ? `Move "${project.name}" to Trash`
+            : `Move "${deleteTarget?.step.title ?? 'Step'}" to Trash`
+        }
+        titleColor={colors.error}
+        subtitle="Soft-deleted items are preserved and can be restored anytime from Trash."
+        onClose={() => {
+          if (!busyDeleteRestore) setDeleteTarget(null);
+        }}
+        footer={
+          <>
+            <Button
+              label="Cancel"
+              variant="secondary"
+              compact
+              disabled={busyDeleteRestore}
+              onPress={() => setDeleteTarget(null)}
+            />
+            <Button
+              label="Move to Trash"
+              variant="destructive"
+              icon="delete-outline"
+              compact
+              loading={busyDeleteRestore}
+              onPress={() => void handleConfirmSoftDelete()}
+            />
+          </>
+        }
+      >
+        <TextField
+          label="Reason (Optional)"
+          icon="notes"
+          placeholder="e.g. Duplicate entry or project postponed"
+          value={deleteReason}
+          onChangeText={setDeleteReason}
+          multiline
+          numberOfLines={2}
+        />
+        {deleteError ? (
+          <NoticeBanner variant="error" icon="error-outline" message={deleteError} />
+        ) : null}
+      </ModalDialog>
     </View>
   );
 }
@@ -707,6 +917,15 @@ const styles = StyleSheet.create({
     height: 24,
     borderRadius: 12,
     backgroundColor: colors.primaryContainer,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  deleteStepBtn: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.errorContainer,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,

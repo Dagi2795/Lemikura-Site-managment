@@ -18,6 +18,10 @@ const actor: AuthenticatedRequestUser = {
   permissions: [
     PERMISSION_KEYS.PROJECTS_CREATE,
     PERMISSION_KEYS.PROJECTS_READ,
+    PERMISSION_KEYS.PROJECTS_UPDATE,
+    PERMISSION_KEYS.PROJECTS_UPDATE_STEP,
+    PERMISSION_KEYS.PROJECTS_DELETE,
+    PERMISSION_KEYS.PROJECTS_RESTORE,
     PERMISSION_KEYS.VISITS_START,
   ],
 };
@@ -275,10 +279,14 @@ test('ProjectsService updates project details, adds/removes empty steps, and blo
       deleteMany: async ({
         where,
       }: {
-        where: { projectId: string; stepNumber: { gt: number } };
+        where: { projectId: string; id?: { in: string[] }; stepNumber?: { gt: number } };
       }) => {
         const before = stepRows.length;
-        stepRows = stepRows.filter((s) => s.stepNumber <= where.stepNumber.gt);
+        if (where.id?.in) {
+          stepRows = stepRows.filter((s) => !where.id!.in.includes(s.id));
+        } else if (where.stepNumber?.gt !== undefined) {
+          stepRows = stepRows.filter((s) => s.stepNumber <= where.stepNumber!.gt);
+        }
         return { count: before - stepRows.length };
       },
     },
@@ -341,5 +349,113 @@ test('ProjectsService updates project details, adds/removes empty steps, and blo
 
   // Trying to reduce 2 -> 0 or below visited Step 1 triggers ConflictException
   stepRows[1] = { id: 's-2', projectId: 'proj-1', stepNumber: 2, title: 'Step 2', visits: [{ id: 'v-2' }] };
-  await assert.rejects(() => service.update('proj-1', { totalSteps: 1 }, actor), ConflictException);
+  assert.rejects(() => service.update('proj-1', { totalSteps: 1 }, actor), ConflictException);
+});
+
+test('ProjectsService softDelete and restore preserve data cleanly and adjust deleted steps', async () => {
+  const now = new Date('2026-12-07T14:00:00.000Z');
+  let projectDeletedAt: Date | null = null;
+  let projectDeleteReason: string | null = null;
+  let stepDeletedAt: Date | null = null;
+  let totalSteps = 2;
+
+  const prismaMock = {
+    $transaction: async (ops: Array<Promise<unknown>>) => Promise.all(ops),
+    project: {
+      findUnique: async () => ({
+        id: 'proj-1',
+        projectCode: 'LK-PRJ-000001',
+        name: 'Ayat Tower',
+        permitNumber: 'AA-LK-2026-100',
+        siteAddress: 'Ayat Block 4',
+        subCity: 'Lemi Kura',
+        woreda: '03',
+        totalSteps,
+        createdById: 'user-1',
+        createdBy: { id: 'user-1', fullName: 'Rahel Girma' },
+        deletedAt: projectDeletedAt,
+        deletedBy: projectDeletedAt ? { id: 'user-1', fullName: 'Rahel Girma' } : null,
+        deleteReason: projectDeleteReason,
+        createdAt: now,
+        updatedAt: now,
+        steps: [
+          {
+            id: 's-1',
+            projectId: 'proj-1',
+            stepNumber: 1,
+            title: 'Step 1',
+            deletedAt: null,
+            deletedBy: null,
+            deleteReason: null,
+            visits: [],
+          },
+          {
+            id: 's-2',
+            projectId: 'proj-1',
+            stepNumber: 2,
+            title: 'Step 2',
+            deletedAt: stepDeletedAt,
+            deletedBy: stepDeletedAt ? { id: 'user-1', fullName: 'Rahel Girma' } : null,
+            deleteReason: null,
+            visits: [],
+          },
+        ],
+      }),
+      update: async ({
+        data,
+      }: {
+        data: { deletedAt?: Date | null; deleteReason?: string | null; totalSteps?: number };
+      }) => {
+        if ('deletedAt' in data) projectDeletedAt = data.deletedAt ?? null;
+        if ('deleteReason' in data) projectDeleteReason = data.deleteReason ?? null;
+        if (typeof data.totalSteps === 'number') totalSteps = data.totalSteps;
+        return {
+          id: 'proj-1',
+          projectCode: 'LK-PRJ-000001',
+          name: 'Ayat Tower',
+          permitNumber: 'AA-LK-2026-100',
+          siteAddress: 'Ayat Block 4',
+          subCity: 'Lemi Kura',
+          woreda: '03',
+          totalSteps,
+          createdById: 'user-1',
+          createdBy: { id: 'user-1', fullName: 'Rahel Girma' },
+          deletedAt: projectDeletedAt,
+          deletedBy: projectDeletedAt ? { id: 'user-1', fullName: 'Rahel Girma' } : null,
+          deleteReason: projectDeleteReason,
+          createdAt: now,
+          updatedAt: now,
+          steps: [],
+        };
+      },
+    },
+    projectStep: {
+      findFirst: async ({ where }: { where: { id: string } }) =>
+        where.id === 's-2'
+          ? { id: 's-2', projectId: 'proj-1', stepNumber: 2, title: 'Step 2', deletedAt: stepDeletedAt, visits: [] }
+          : null,
+      count: async () => (stepDeletedAt ? 1 : 2),
+      update: async ({ data }: { data: { deletedAt: Date | null } }) => {
+        stepDeletedAt = data.deletedAt;
+        return { id: 's-2', deletedAt: stepDeletedAt };
+      },
+    },
+  };
+
+  const service = new ProjectsService(prismaMock as never, { record: async () => undefined } as never);
+
+  const stepDeleted = await service.softDeleteStep('proj-1', 's-2', 'Not needed', actor);
+  assert.equal(stepDeleted.steps.length, 1);
+  assert.equal(stepDeleted.deletedSteps?.length, 1);
+
+  const stepRestored = await service.restoreStep('proj-1', 's-2', actor);
+  assert.equal(stepRestored.steps.length, 2);
+  assert.equal(stepRestored.deletedSteps?.length, 0);
+
+  const deletedProj = await service.softDelete('proj-1', 'Archived', actor);
+  assert.ok(deletedProj.deletedAt);
+  assert.equal(deletedProj.deleteReason, 'Archived');
+
+  const restoredProj = await service.restore('proj-1', actor);
+  assert.equal(restoredProj.deletedAt, null);
 });

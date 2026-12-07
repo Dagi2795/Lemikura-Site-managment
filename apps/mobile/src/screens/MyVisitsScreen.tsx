@@ -124,7 +124,9 @@ export function MyVisitsScreen({
                           <Text style={styles.cardTitle} numberOfLines={1}>
                             {visit.siteName}
                           </Text>
-                          <Text style={styles.permitText} numberOfLines={1}>{visit.permitNumber}</Text>
+                          <Text style={styles.permitText} numberOfLines={1}>
+                            {visit.ticketNumber} · {visit.permitNumber}
+                          </Text>
                         </View>
                       </View>
                       <VisitStatusBadge status={visit.status} />

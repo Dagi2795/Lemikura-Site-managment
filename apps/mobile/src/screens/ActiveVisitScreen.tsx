@@ -149,11 +149,12 @@ export function ActiveVisitScreen({
             <Text style={styles.siteTitle}>{visit.siteName}</Text>
           </View>
 
+          <InfoRow label="Ticket Number" value={visit.ticketNumber} icon="qr-code-2" mono />
           <InfoRow label="Building Permit" value={visit.permitNumber} icon="confirmation-number" mono />
           {visit.projectName && visit.projectStepNumber ? (
             <InfoRow
               label="Project Step"
-              value={`${visit.projectName} · Step ${visit.projectStepNumber}`}
+              value={`${visit.projectCode ? `${visit.projectCode} · ` : ''}${visit.projectName} · Step ${visit.projectStepNumber}`}
               icon="account-tree"
               valueColor={colors.secondary}
             />

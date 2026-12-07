@@ -13,7 +13,7 @@ import {
   SectionHeader,
   type Tone,
 } from '../components/ui';
-import { hasPermission, useAuthStore } from '../store/authStore';
+import { hasAnyPermission, hasPermission, useAuthStore } from '../store/authStore';
 import { useResponsiveLayout } from '../theme/responsive';
 import { cardShadow, colors, radii, spacing } from '../theme/tokens';
 
@@ -70,6 +70,18 @@ export function ManagementHubScreen({
       visible: hasPermission(user, PERMISSION_KEYS.AUDIT_READ),
       tone: 'warning',
       tag: 'Security',
+    },
+    {
+      title: 'Recycle Bin (Trash)',
+      subtitle: 'Restore soft-deleted projects, steps, and visit reports',
+      icon: 'restore-from-trash',
+      route: 'Trash',
+      visible: hasAnyPermission(user, [
+        PERMISSION_KEYS.PROJECTS_RESTORE,
+        PERMISSION_KEYS.VISITS_RESTORE,
+      ]),
+      tone: 'error',
+      tag: 'Recovery',
     },
   ];
 

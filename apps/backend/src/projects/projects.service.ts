@@ -1,12 +1,14 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   DEFAULT_SUB_CITY,
+  PERMISSION_KEYS,
   type PaginatedResponse,
   type ProjectDetailDto,
   type ProjectFilterParams,
@@ -19,12 +21,15 @@ import type { AuthenticatedRequestUser } from '../common/decorators/auth.decorat
 import { PrismaService } from '../prisma/prisma.service';
 import { mapVisitToDto, visitInclude } from '../visits/visit-dto.mapper';
 
-const projectInclude = {
+const projectDetailInclude = {
   createdBy: { select: { id: true, fullName: true } },
+  deletedBy: { select: { id: true, fullName: true } },
   steps: {
     orderBy: { stepNumber: 'asc' },
     include: {
+      deletedBy: { select: { id: true, fullName: true } },
       visits: {
+        where: { deletedAt: null },
         orderBy: { startedAt: 'desc' },
         include: visitInclude,
       },
@@ -32,7 +37,23 @@ const projectInclude = {
   },
 } satisfies Prisma.ProjectInclude;
 
-type ProjectWithRelations = Prisma.ProjectGetPayload<{ include: typeof projectInclude }>;
+const projectListInclude = {
+  createdBy: { select: { id: true, fullName: true } },
+  deletedBy: { select: { id: true, fullName: true } },
+  steps: {
+    where: { deletedAt: null },
+    select: {
+      id: true,
+      visits: {
+        where: { deletedAt: null, status: { in: ['in_progress', 'completed'] } },
+        select: { status: true },
+      },
+    },
+  },
+} satisfies Prisma.ProjectInclude;
+
+type ProjectWithDetail = Prisma.ProjectGetPayload<{ include: typeof projectDetailInclude }>;
+type ProjectWithList = Prisma.ProjectGetPayload<{ include: typeof projectListInclude }>;
 
 @Injectable()
 export class ProjectsService {
@@ -41,14 +62,27 @@ export class ProjectsService {
     private readonly auditService: AuditService,
   ) {}
 
-  async list(filters: ProjectFilterParams): Promise<PaginatedResponse<ProjectSummaryDto>> {
+  async list(
+    filters: ProjectFilterParams,
+    actor?: AuthenticatedRequestUser,
+  ): Promise<PaginatedResponse<ProjectSummaryDto>> {
     const page = filters.page ?? 1;
     const pageSize = filters.pageSize ?? 20;
-    const where: Prisma.ProjectWhereInput = {};
+    const where: Prisma.ProjectWhereInput = {
+      deletedAt: filters.deletedOnly ? { not: null } : null,
+    };
+
+    if (filters.woreda?.trim()) {
+      where.woreda = { contains: filters.woreda.trim(), mode: 'insensitive' };
+    }
+    if (filters.mineOnly && actor) {
+      where.createdById = actor.id;
+    }
 
     if (filters.search?.trim()) {
       const q = filters.search.trim();
       where.OR = [
+        { projectCode: { contains: q, mode: 'insensitive' } },
         { name: { contains: q, mode: 'insensitive' } },
         { permitNumber: { contains: q, mode: 'insensitive' } },
         { siteAddress: { contains: q, mode: 'insensitive' } },
@@ -57,11 +91,49 @@ export class ProjectsService {
       ];
     }
 
+    if (filters.status === 'in_progress') {
+      where.steps = {
+        some: {
+          deletedAt: null,
+          visits: { some: { deletedAt: null, status: 'in_progress' } },
+        },
+      };
+    } else if (filters.status === 'pending') {
+      where.steps = {
+        none: {
+          deletedAt: null,
+          visits: { some: { deletedAt: null, status: { in: ['in_progress', 'completed'] } } },
+        },
+      };
+    }
+
+    if (filters.status === 'completed') {
+      // Exact completed filter ensures every active step has a completed visit
+      const allCandidateRows = await this.prisma.project.findMany({
+        where,
+        include: projectListInclude,
+        orderBy: { createdAt: 'desc' },
+        take: 500,
+      });
+      const completedItems = allCandidateRows
+        .map((row) => this.toSummaryFromList(row))
+        .filter((p) => p.progressPercent >= 100);
+      const total = completedItems.length;
+      const items = completedItems.slice((page - 1) * pageSize, page * pageSize);
+      return {
+        items,
+        total,
+        page,
+        pageSize,
+        totalPages: Math.max(1, Math.ceil(total / pageSize)),
+      };
+    }
+
     const [total, rows] = await this.prisma.$transaction([
       this.prisma.project.count({ where }),
       this.prisma.project.findMany({
         where,
-        include: projectInclude,
+        include: projectListInclude,
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * pageSize,
         take: pageSize,
@@ -69,7 +141,7 @@ export class ProjectsService {
     ]);
 
     return {
-      items: rows.map((row) => this.toSummaryDto(row)),
+      items: rows.map((row) => this.toSummaryFromList(row)),
       total,
       page,
       pageSize,
@@ -77,15 +149,36 @@ export class ProjectsService {
     };
   }
 
-  async getById(id: string): Promise<ProjectDetailDto> {
+  async getById(id: string, actor?: AuthenticatedRequestUser): Promise<ProjectDetailDto> {
     const row = await this.prisma.project.findUnique({
       where: { id },
-      include: projectInclude,
+      include: projectDetailInclude,
     });
     if (!row) {
       throw new NotFoundException('Project not found.');
     }
-    return this.toDetailDto(row);
+    if (
+      row.deletedAt &&
+      actor &&
+      !actor.permissions.includes(PERMISSION_KEYS.PROJECTS_RESTORE) &&
+      !actor.permissions.includes(PERMISSION_KEYS.PROJECTS_DELETE)
+    ) {
+      throw new ForbiddenException('This project is in Trash.');
+    }
+    return this.toDetailDto(row, actor);
+  }
+
+  private async nextProjectCode(): Promise<string> {
+    if (typeof (this.prisma as { $queryRaw?: unknown }).$queryRaw === 'function') {
+      const result = await this.prisma.$queryRaw<Array<{ nextval: bigint }>>`
+        SELECT nextval('project_code_seq')
+      `;
+      const seq = result[0]?.nextval;
+      if (seq !== undefined) {
+        return `LK-PRJ-${String(seq).padStart(6, '0')}`;
+      }
+    }
+    return `LK-PRJ-${Date.now().toString().slice(-6)}`;
   }
 
   async create(
@@ -104,6 +197,7 @@ export class ProjectsService {
       throw new BadRequestException(`Only ${DEFAULT_SUB_CITY} sub-city is allowed.`);
     }
 
+    const projectCode = await this.nextProjectCode();
     const stepInputs = Array.from({ length: input.totalSteps }, (_, index) => ({
       stepNumber: index + 1,
       title: `Step ${index + 1}`,
@@ -111,6 +205,7 @@ export class ProjectsService {
 
     const created = await this.prisma.project.create({
       data: {
+        projectCode,
         name: input.name.trim(),
         permitNumber: input.permitNumber.trim(),
         siteAddress: input.siteAddress.trim(),
@@ -122,7 +217,7 @@ export class ProjectsService {
           create: stepInputs,
         },
       },
-      include: projectInclude,
+      include: projectDetailInclude,
     });
 
     await this.auditService.record({
@@ -131,13 +226,14 @@ export class ProjectsService {
       targetType: 'Project',
       targetId: created.id,
       metadata: {
+        projectCode: created.projectCode,
         permitNumber: created.permitNumber,
         totalSteps: created.totalSteps,
         woreda: created.woreda,
       },
     });
 
-    return this.toDetailDto(created);
+    return this.toDetailDto(created, actor);
   }
 
   async update(
@@ -163,23 +259,23 @@ export class ProjectsService {
         },
       },
     });
-    if (!existing) {
+    if (!existing || existing.deletedAt) {
       throw new NotFoundException('Project not found.');
     }
 
+    const activeSteps = existing.steps.filter((s) => !s.deletedAt);
     const subCity = input.subCity !== undefined ? input.subCity.trim() || DEFAULT_SUB_CITY : undefined;
     if (subCity !== undefined && subCity !== DEFAULT_SUB_CITY) {
       throw new BadRequestException(`Only ${DEFAULT_SUB_CITY} sub-city is allowed.`);
     }
 
     const nextTotalSteps = input.totalSteps ?? existing.totalSteps;
-    const stepsAdded = Math.max(0, nextTotalSteps - existing.totalSteps);
-    const stepsRemoved = Math.max(0, existing.totalSteps - nextTotalSteps);
+    const stepsAdded = Math.max(0, nextTotalSteps - activeSteps.length);
+    const stepsRemoved = Math.max(0, activeSteps.length - nextTotalSteps);
 
     if (stepsRemoved > 0) {
-      const blockedStep = [...existing.steps]
-        .reverse()
-        .find((s) => s.stepNumber > nextTotalSteps && s.visits.length > 0);
+      const trailingActive = [...activeSteps].slice(nextTotalSteps).reverse();
+      const blockedStep = trailingActive.find((s) => s.visits.length > 0);
       if (blockedStep) {
         throw new ConflictException(
           `Cannot reduce steps to ${nextTotalSteps} because Step ${blockedStep.stepNumber} ("${blockedStep.title}") already has recorded visits.`,
@@ -187,6 +283,7 @@ export class ProjectsService {
       }
     }
 
+    const maxStepNumber = existing.steps.reduce((max, s) => Math.max(max, s.stepNumber), 0);
     const data: Prisma.ProjectUpdateInput = {
       ...(input.name !== undefined ? { name: input.name.trim() } : {}),
       ...(input.permitNumber !== undefined ? { permitNumber: input.permitNumber.trim() } : {}),
@@ -199,19 +296,20 @@ export class ProjectsService {
     await this.prisma.$transaction(async (tx) => {
       if (stepsAdded > 0) {
         const newSteps = Array.from({ length: stepsAdded }, (_, idx) => {
-          const stepNumber = existing.totalSteps + idx + 1;
+          const stepNumber = maxStepNumber + idx + 1;
           return {
             projectId: id,
             stepNumber,
-            title: `Step ${stepNumber}`,
+            title: `Step ${activeSteps.length + idx + 1}`,
           };
         });
         await tx.projectStep.createMany({ data: newSteps });
       } else if (stepsRemoved > 0) {
+        const idsToRemove = activeSteps.slice(nextTotalSteps).map((s) => s.id);
         await tx.projectStep.deleteMany({
           where: {
             projectId: id,
-            stepNumber: { gt: nextTotalSteps },
+            id: { in: idsToRemove },
           },
         });
       }
@@ -228,7 +326,7 @@ export class ProjectsService {
       targetType: 'Project',
       targetId: id,
       metadata: {
-        previousTotalSteps: existing.totalSteps,
+        previousTotalSteps: activeSteps.length,
         newTotalSteps: nextTotalSteps,
         stepsAdded,
         stepsRemoved,
@@ -236,7 +334,239 @@ export class ProjectsService {
       },
     });
 
-    return this.getById(id);
+    return this.getById(id, actor);
+  }
+
+  async softDelete(
+    id: string,
+    reason: string | undefined,
+    actor: AuthenticatedRequestUser,
+  ): Promise<ProjectSummaryDto> {
+    const existing = await this.prisma.project.findUnique({
+      where: { id },
+      include: projectDetailInclude,
+    });
+    if (!existing || existing.deletedAt) {
+      throw new NotFoundException('Project not found.');
+    }
+
+    const hasActiveVisit = existing.steps.some((step) =>
+      !step.deletedAt && step.visits.some((v) => v.status === 'in_progress' && !v.deletedAt),
+    );
+    if (hasActiveVisit) {
+      throw new ConflictException(
+        'Cannot delete a project while one of its steps has an active in-progress visit.',
+      );
+    }
+
+    const now = new Date();
+    const cleanReason = reason?.trim() || null;
+    const updated = await this.prisma.project.update({
+      where: { id },
+      data: {
+        deletedAt: now,
+        deletedById: actor.id,
+        deleteReason: cleanReason,
+      },
+      include: projectListInclude,
+    });
+
+    await this.auditService.record({
+      actorId: actor.id,
+      action: 'PROJECT_SOFT_DELETED',
+      targetType: 'Project',
+      targetId: id,
+      reason: cleanReason ?? undefined,
+      metadata: { projectCode: existing.projectCode, name: existing.name },
+    });
+
+    return this.toSummaryFromList(updated);
+  }
+
+  async restore(id: string, actor: AuthenticatedRequestUser): Promise<ProjectDetailDto> {
+    const existing = await this.prisma.project.findUnique({
+      where: { id },
+    });
+    if (!existing) {
+      throw new NotFoundException('Project not found.');
+    }
+    if (!existing.deletedAt) {
+      throw new BadRequestException('Project is not deleted.');
+    }
+
+    await this.prisma.project.update({
+      where: { id },
+      data: {
+        deletedAt: null,
+        deletedById: null,
+        deleteReason: null,
+      },
+    });
+
+    await this.auditService.record({
+      actorId: actor.id,
+      action: 'PROJECT_RESTORED',
+      targetType: 'Project',
+      targetId: id,
+      metadata: { projectCode: existing.projectCode, name: existing.name },
+    });
+
+    return this.getById(id, actor);
+  }
+
+  async softDeleteStep(
+    projectId: string,
+    stepId: string,
+    reason: string | undefined,
+    actor: AuthenticatedRequestUser,
+  ): Promise<ProjectDetailDto> {
+    const step = await this.prisma.projectStep.findFirst({
+      where: { id: stepId, projectId, deletedAt: null },
+      include: {
+        visits: { where: { deletedAt: null, status: 'in_progress' }, select: { id: true } },
+      },
+    });
+    if (!step) {
+      throw new NotFoundException('Project step not found.');
+    }
+    if (step.visits.length > 0) {
+      throw new ConflictException(
+        'Cannot delete a project step with an active in-progress visit.',
+      );
+    }
+
+    const activeCount = await this.prisma.projectStep.count({
+      where: { projectId, deletedAt: null },
+    });
+    if (activeCount <= 1) {
+      throw new BadRequestException('Project must keep at least 1 active step.');
+    }
+
+    const now = new Date();
+    const cleanReason = reason?.trim() || null;
+
+    await this.prisma.$transaction([
+      this.prisma.projectStep.update({
+        where: { id: stepId },
+        data: {
+          deletedAt: now,
+          deletedById: actor.id,
+          deleteReason: cleanReason,
+        },
+      }),
+      this.prisma.project.update({
+        where: { id: projectId },
+        data: { totalSteps: activeCount - 1, updatedAt: now },
+      }),
+    ]);
+
+    await this.auditService.record({
+      actorId: actor.id,
+      action: 'PROJECT_STEP_SOFT_DELETED',
+      targetType: 'ProjectStep',
+      targetId: stepId,
+      reason: cleanReason ?? undefined,
+      metadata: { projectId, stepNumber: step.stepNumber, title: step.title },
+    });
+
+    return this.getById(projectId, actor);
+  }
+
+  async restoreStep(
+    projectId: string,
+    stepId: string,
+    actor: AuthenticatedRequestUser,
+  ): Promise<ProjectDetailDto> {
+    const step = await this.prisma.projectStep.findFirst({
+      where: { id: stepId, projectId },
+    });
+    if (!step) {
+      throw new NotFoundException('Project step not found.');
+    }
+    if (!step.deletedAt) {
+      throw new BadRequestException('Project step is not deleted.');
+    }
+
+    const activeCount = await this.prisma.projectStep.count({
+      where: { projectId, deletedAt: null },
+    });
+
+    await this.prisma.$transaction([
+      this.prisma.projectStep.update({
+        where: { id: stepId },
+        data: {
+          deletedAt: null,
+          deletedById: null,
+          deleteReason: null,
+        },
+      }),
+      this.prisma.project.update({
+        where: { id: projectId },
+        data: { totalSteps: activeCount + 1, updatedAt: new Date() },
+      }),
+    ]);
+
+    await this.auditService.record({
+      actorId: actor.id,
+      action: 'PROJECT_STEP_RESTORED',
+      targetType: 'ProjectStep',
+      targetId: stepId,
+      metadata: { projectId, stepNumber: step.stepNumber, title: step.title },
+    });
+
+    return this.getById(projectId, actor);
+  }
+
+  async listDeletedSteps(filters: ProjectFilterParams): Promise<PaginatedResponse<ProjectStepDto>> {
+    const page = filters.page ?? 1;
+    const pageSize = filters.pageSize ?? 20;
+    const q = filters.search?.trim();
+
+    const where: Prisma.ProjectStepWhereInput = {
+      deletedAt: { not: null },
+      project: { deletedAt: null },
+      ...(q
+        ? {
+            OR: [
+              { title: { contains: q, mode: 'insensitive' } },
+              { project: { name: { contains: q, mode: 'insensitive' } } },
+              { project: { projectCode: { contains: q, mode: 'insensitive' } } },
+              { project: { permitNumber: { contains: q, mode: 'insensitive' } } },
+            ],
+          }
+        : {}),
+    };
+
+    const [total, rows] = await this.prisma.$transaction([
+      this.prisma.projectStep.count({ where }),
+      this.prisma.projectStep.findMany({
+        where,
+        include: {
+          deletedBy: { select: { id: true, fullName: true } },
+          project: { select: { id: true, projectCode: true, name: true } },
+          visits: {
+            where: { deletedAt: null },
+            orderBy: { startedAt: 'desc' },
+            include: visitInclude,
+          },
+        },
+        orderBy: { deletedAt: 'desc' },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+    ]);
+
+    return {
+      items: rows.map((step) => ({
+        ...this.mapStep(step),
+        projectCode: step.project.projectCode,
+        projectName: step.project.name,
+      })),
+      total,
+      page,
+      pageSize,
+      totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    };
   }
 
   async renameStep(
@@ -279,10 +609,10 @@ export class ProjectsService {
       });
     }
 
-    return this.getById(projectId);
+    return this.getById(projectId, actor);
   }
 
-  private mapStep(step: ProjectWithRelations['steps'][number]): ProjectStepDto {
+  private mapStep(step: ProjectWithDetail['steps'][number]): ProjectStepDto {
     const visitDtos = step.visits.map((v) => mapVisitToDto(v));
     const completedVisit = visitDtos.find((v) => v.status === 'completed') ?? null;
     const activeVisit = visitDtos.find((v) => v.status === 'in_progress') ?? null;
@@ -303,40 +633,85 @@ export class ProjectsService {
       activeVisit,
       completedVisit,
       lastVisit,
+      deletedAt: step.deletedAt?.toISOString() ?? null,
+      deletedByName: step.deletedBy?.fullName ?? null,
+      deleteReason: step.deleteReason ?? null,
     };
   }
 
-  private toSummaryDto(row: ProjectWithRelations): ProjectSummaryDto {
-    const mappedSteps = row.steps.map((s) => this.mapStep(s));
-    const completedSteps = mappedSteps.filter((s) => s.status === 'completed').length;
-    const inProgressSteps = mappedSteps.filter((s) => s.status === 'in_progress').length;
+  private toSummaryFromList(row: ProjectWithList): ProjectSummaryDto {
+    const completedSteps = row.steps.filter((s) =>
+      s.visits.some((v) => v.status === 'completed'),
+    ).length;
+    const inProgressSteps = row.steps.filter(
+      (s) =>
+        !s.visits.some((v) => v.status === 'completed') &&
+        s.visits.some((v) => v.status === 'in_progress'),
+    ).length;
+    const activeTotal = row.steps.length || row.totalSteps;
     const progressPercent =
-      row.totalSteps > 0 ? Math.min(100, Math.round((completedSteps / row.totalSteps) * 100)) : 0;
+      activeTotal > 0 ? Math.min(100, Math.round((completedSteps / activeTotal) * 100)) : 0;
 
     return {
       id: row.id,
+      projectCode: row.projectCode ?? `LK-PRJ-${row.id.slice(-6).toUpperCase()}`,
       name: row.name,
       permitNumber: row.permitNumber,
       siteAddress: row.siteAddress,
       subCity: row.subCity,
       woreda: row.woreda,
-      totalSteps: row.totalSteps,
+      totalSteps: activeTotal,
       completedSteps,
       inProgressSteps,
       progressPercent,
       createdById: row.createdById,
       createdByName: row.createdBy.fullName,
+      deletedAt: row.deletedAt?.toISOString() ?? null,
+      deletedByName: row.deletedBy?.fullName ?? null,
+      deleteReason: row.deleteReason ?? null,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };
   }
 
-  private toDetailDto(row: ProjectWithRelations): ProjectDetailDto {
-    const steps = row.steps.map((s) => this.mapStep(s));
-    const summary = this.toSummaryDto(row);
+  private toDetailDto(row: ProjectWithDetail, actor?: AuthenticatedRequestUser): ProjectDetailDto {
+    const activeStepRows = row.steps.filter((s) => !s.deletedAt);
+    const deletedStepRows = row.steps.filter((s) => Boolean(s.deletedAt));
+    const steps = activeStepRows.map((s) => this.mapStep(s));
+    const completedSteps = steps.filter((s) => s.status === 'completed').length;
+    const inProgressSteps = steps.filter((s) => s.status === 'in_progress').length;
+    const activeTotal = steps.length || row.totalSteps;
+    const progressPercent =
+      activeTotal > 0 ? Math.min(100, Math.round((completedSteps / activeTotal) * 100)) : 0;
+
+    const canSeeDeletedSteps =
+      !actor ||
+      actor.permissions.includes(PERMISSION_KEYS.PROJECTS_RESTORE) ||
+      actor.permissions.includes(PERMISSION_KEYS.PROJECTS_DELETE);
+
     return {
-      ...summary,
+      id: row.id,
+      projectCode: row.projectCode ?? `LK-PRJ-${row.id.slice(-6).toUpperCase()}`,
+      name: row.name,
+      permitNumber: row.permitNumber,
+      siteAddress: row.siteAddress,
+      subCity: row.subCity,
+      woreda: row.woreda,
+      totalSteps: activeTotal,
+      completedSteps,
+      inProgressSteps,
+      progressPercent,
+      createdById: row.createdById,
+      createdByName: row.createdBy.fullName,
+      deletedAt: row.deletedAt?.toISOString() ?? null,
+      deletedByName: row.deletedBy?.fullName ?? null,
+      deleteReason: row.deleteReason ?? null,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
       steps,
+      ...(canSeeDeletedSteps
+        ? { deletedSteps: deletedStepRows.map((s) => this.mapStep(s)) }
+        : {}),
     };
   }
 }

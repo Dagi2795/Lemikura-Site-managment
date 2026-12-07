@@ -12,6 +12,7 @@ import type {
   PermissionKey,
   ProjectDetailDto,
   ProjectFilterParams,
+  ProjectStepDto,
   ProjectSummaryDto,
   ResetPasswordResponse,
   RoleDetailDto,
@@ -325,6 +326,17 @@ export function createApiClient(config: ApiClientConfig) {
           body: JSON.stringify(body),
         });
       },
+      softDelete(id: string, reason?: string) {
+        return request<SiteVisitReportDto>(`/api/v1/visits/${id}`, {
+          method: 'DELETE',
+          body: JSON.stringify(reason ? { reason } : {}),
+        });
+      },
+      restore(id: string) {
+        return request<SiteVisitReportDto>(`/api/v1/visits/${id}/restore`, {
+          method: 'POST',
+        });
+      },
     },
     auditLogs: {
       list(params: AuditFilterParams = {}) {
@@ -372,6 +384,33 @@ export function createApiClient(config: ApiClientConfig) {
           method: 'PATCH',
           body: JSON.stringify({ title }),
         });
+      },
+      softDelete(id: string, reason?: string) {
+        return request<ProjectSummaryDto>(`/api/v1/projects/${id}`, {
+          method: 'DELETE',
+          body: JSON.stringify(reason ? { reason } : {}),
+        });
+      },
+      restore(id: string) {
+        return request<ProjectDetailDto>(`/api/v1/projects/${id}/restore`, {
+          method: 'POST',
+        });
+      },
+      softDeleteStep(projectId: string, stepId: string, reason?: string) {
+        return request<ProjectDetailDto>(`/api/v1/projects/${projectId}/steps/${stepId}`, {
+          method: 'DELETE',
+          body: JSON.stringify(reason ? { reason } : {}),
+        });
+      },
+      restoreStep(projectId: string, stepId: string) {
+        return request<ProjectDetailDto>(`/api/v1/projects/${projectId}/steps/${stepId}/restore`, {
+          method: 'POST',
+        });
+      },
+      listDeletedSteps(params: { search?: string; page?: number; pageSize?: number } = {}) {
+        return request<PaginatedResponse<ProjectStepDto>>(
+          `/api/v1/projects/trash/steps${toQueryString({ ...params })}`,
+        );
       },
     },
   };

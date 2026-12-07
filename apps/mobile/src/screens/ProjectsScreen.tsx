@@ -1,14 +1,19 @@
 import React, { useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_SUB_CITY, PERMISSION_KEYS } from '@repo/shared-types';
-import { createProjectSchema, formatEthiopianDate } from '@repo/validation';
+import {
+  createProjectSchema,
+  formatAddisAbabaDateTime,
+  formatEthiopianDate,
+} from '@repo/validation';
 import { ApiClientError } from '@repo/api-client';
 import {
   Badge,
   Button,
   Card,
+  Chip,
   CreatorStrip,
   IconBox,
   ModalDialog,
@@ -25,8 +30,8 @@ import {
   TextField,
 } from '../components/ui';
 import { apiClient } from '../lib/api';
-import { hasPermission, useAuthStore } from '../store/authStore';
-import { useResponsiveLayout } from '../theme/responsive';
+import { hasAnyPermission, hasPermission, useAuthStore } from '../store/authStore';
+import { useDebouncedValue, useResponsiveLayout } from '../theme/responsive';
 import { colors, radii, spacing } from '../theme/tokens';
 
 export function ProjectsScreen({
@@ -37,11 +42,22 @@ export function ProjectsScreen({
   const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   const canCreate = hasPermission(user, PERMISSION_KEYS.PROJECTS_CREATE);
+  const canRestore = hasPermission(user, PERMISSION_KEYS.PROJECTS_RESTORE);
+  const canSeeTrash = hasAnyPermission(user, [
+    PERMISSION_KEYS.PROJECTS_DELETE,
+    PERMISSION_KEYS.PROJECTS_RESTORE,
+  ]);
   const { twoColWhenTablet, sectionGap, isCompact } = useResponsiveLayout();
 
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'in_progress' | 'completed' | 'pending'>('all');
+  const [mineOnly, setMineOnly] = useState(false);
+  const [deletedOnly, setDeletedOnly] = useState(false);
   const [page, setPage] = useState(1);
   const [createVisible, setCreateVisible] = useState(false);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+  const [trashMsg, setTrashMsg] = useState<string | null>(null);
 
   const [name, setName] = useState('');
   const [permitNumber, setPermitNumber] = useState('');
@@ -53,14 +69,38 @@ export function ProjectsScreen({
   const [creating, setCreating] = useState(false);
 
   const query = useQuery({
-    queryKey: ['projects', 'list', { search, page }],
+    queryKey: [
+      'projects',
+      'list',
+      { search: debouncedSearch, statusFilter, mineOnly, deletedOnly, page },
+    ],
     queryFn: () =>
       apiClient.projects.list({
-        search: search.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
+        status: !deletedOnly && statusFilter !== 'all' ? statusFilter : undefined,
+        mineOnly: !deletedOnly && mineOnly ? true : undefined,
+        deletedOnly: deletedOnly ? true : undefined,
         page,
         pageSize: 15,
       }),
   });
+
+  async function handleRestoreFromList(id: string, code: string) {
+    setRestoringId(id);
+    setTrashMsg(null);
+    try {
+      await apiClient.projects.restore(id);
+      setTrashMsg(`Restored ${code} back to Active Projects.`);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['projects'] }),
+        queryClient.invalidateQueries({ queryKey: ['auditLogs'] }),
+      ]);
+    } catch (error) {
+      setTrashMsg(error instanceof ApiClientError ? error.message : 'Restore failed.');
+    } finally {
+      setRestoringId(null);
+    }
+  }
 
   function resetForm() {
     setName('');
@@ -149,8 +189,86 @@ export function ProjectsScreen({
             setSearch(v);
             setPage(1);
           }}
-          placeholder="Search project name, permit number, or woreda..."
+          placeholder="Search code (LK-PRJ-...), name, permit, creator, or woreda..."
         />
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+          {canSeeTrash ? (
+            <>
+              <Chip
+                label="Active"
+                icon="domain"
+                selected={!deletedOnly}
+                onPress={() => {
+                  setDeletedOnly(false);
+                  setTrashMsg(null);
+                  setPage(1);
+                }}
+              />
+              <Chip
+                label="Trash"
+                icon="delete-outline"
+                selected={deletedOnly}
+                onPress={() => {
+                  setDeletedOnly(true);
+                  setTrashMsg(null);
+                  setPage(1);
+                }}
+              />
+            </>
+          ) : null}
+
+          {!deletedOnly ? (
+            <>
+              <Chip
+                label="My Projects"
+                icon="person-outline"
+                selected={mineOnly}
+                onPress={() => {
+                  setMineOnly((prev) => !prev);
+                  setPage(1);
+                }}
+              />
+              <Chip
+                label="All Status"
+                selected={statusFilter === 'all'}
+                onPress={() => {
+                  setStatusFilter('all');
+                  setPage(1);
+                }}
+              />
+              <Chip
+                label="In Progress"
+                icon="timelapse"
+                selected={statusFilter === 'in_progress'}
+                onPress={() => {
+                  setStatusFilter('in_progress');
+                  setPage(1);
+                }}
+              />
+              <Chip
+                label="Completed"
+                icon="check-circle-outline"
+                selected={statusFilter === 'completed'}
+                onPress={() => {
+                  setStatusFilter('completed');
+                  setPage(1);
+                }}
+              />
+              <Chip
+                label="Not Started"
+                icon="hourglass-empty"
+                selected={statusFilter === 'pending'}
+                onPress={() => {
+                  setStatusFilter('pending');
+                  setPage(1);
+                }}
+              />
+            </>
+          ) : null}
+        </ScrollView>
+
+        {trashMsg ? <NoticeBanner variant="info" icon="info-outline" message={trashMsg} /> : null}
       </ResponsiveContainer>
 
       <ResponsiveScrollBody
@@ -159,11 +277,14 @@ export function ProjectsScreen({
         }
       >
         {!query.isLoading && !query.isError ? (
-          <SectionHeader title="Inspection Projects" count={query.data?.total ?? 0} />
+          <SectionHeader
+            title={deletedOnly ? 'Deleted Projects (Trash)' : 'Inspection Projects'}
+            count={query.data?.total ?? 0}
+          />
         ) : null}
 
         {query.isLoading ? (
-          <StateNotice kind="loading" message="Loading projects..." />
+          <StateNotice kind="loading" message={deletedOnly ? 'Loading Trash...' : 'Loading projects...'} />
         ) : query.isError ? (
           <StateNotice
             kind="error"
@@ -174,9 +295,11 @@ export function ProjectsScreen({
           <StateNotice
             kind="empty"
             message={
-              canCreate
-                ? 'No projects yet. Tap "New Project" to create one with step tracking.'
-                : 'No projects matched your search.'
+              deletedOnly
+                ? 'Trash is empty. Soft-deleted projects appear here for restoration.'
+                : canCreate
+                  ? 'No projects matched. Tap "New Project" to create one with step tracking.'
+                  : 'No projects matched your filters.'
             }
           />
         ) : (
@@ -195,14 +318,14 @@ export function ProjectsScreen({
                     onPress={() => navigation.navigate('ProjectDetail', { projectId: proj.id })}
                   >
                     <Card
-                      tone={isComplete ? 'accent' : 'primary'}
+                      tone={deletedOnly ? 'default' : isComplete ? 'accent' : 'primary'}
                       style={{ flex: 1, gap: spacing.sm }}
                     >
                       <View style={styles.rowBetween}>
                         <View style={styles.titleRow}>
                           <IconBox
-                            icon={isComplete ? 'task-alt' : 'domain'}
-                            tone={isComplete ? 'accent' : 'primary'}
+                            icon={deletedOnly ? 'domain-disabled' : isComplete ? 'task-alt' : 'domain'}
+                            tone={deletedOnly ? 'warning' : isComplete ? 'accent' : 'primary'}
                             size="md"
                           />
                           <View style={{ flex: 1, minWidth: 0 }}>
@@ -210,35 +333,63 @@ export function ProjectsScreen({
                               {proj.name}
                             </Text>
                             <Text style={styles.permitText} numberOfLines={1}>
-                              {proj.permitNumber} · Woreda {proj.woreda}
+                              {proj.projectCode} · {proj.permitNumber} · Woreda {proj.woreda}
                             </Text>
                           </View>
                         </View>
-                        <Badge
-                          label={`${proj.progressPercent}%`}
-                          variant={isComplete ? 'success' : 'primary'}
-                        />
+                        {deletedOnly ? (
+                          <Badge label="Deleted" variant="error" />
+                        ) : (
+                          <Badge
+                            label={`${proj.progressPercent}%`}
+                            variant={isComplete ? 'success' : 'primary'}
+                          />
+                        )}
                       </View>
 
-                      <View style={styles.progressBox}>
-                        <View style={styles.rowBetween}>
-                          <Text style={styles.progressLabel}>
-                            {proj.completedSteps} / {proj.totalSteps} steps visited
+                      {deletedOnly ? (
+                        <View style={styles.progressBox}>
+                          <Text style={styles.locText}>
+                            Deleted by {proj.deletedByName ?? 'Admin'} ·{' '}
+                            {proj.deletedAt ? formatAddisAbabaDateTime(proj.deletedAt, 'am') : ''}
                           </Text>
-                          {proj.inProgressSteps > 0 ? (
-                            <Badge label={`${proj.inProgressSteps} active`} variant="accent" dot />
-                          ) : (
-                            <Text style={styles.progressPercentSub}>
-                              {isComplete ? 'Done' : `${100 - proj.progressPercent}% left`}
+                          {proj.deleteReason ? (
+                            <Text style={[styles.locText, { color: colors.error }]}>
+                              Reason: {proj.deleteReason}
                             </Text>
-                          )}
+                          ) : null}
+                          {canRestore ? (
+                            <Button
+                              label="Restore Project"
+                              icon="restore-from-trash"
+                              variant="accent"
+                              compact
+                              loading={restoringId === proj.id}
+                              onPress={() => void handleRestoreFromList(proj.id, proj.projectCode)}
+                            />
+                          ) : null}
                         </View>
-                        <ProgressBar
-                          percent={proj.progressPercent}
-                          inProgressPercent={inProgressPct}
-                          height={9}
-                        />
-                      </View>
+                      ) : (
+                        <View style={styles.progressBox}>
+                          <View style={styles.rowBetween}>
+                            <Text style={styles.progressLabel}>
+                              {proj.completedSteps} / {proj.totalSteps} steps visited
+                            </Text>
+                            {proj.inProgressSteps > 0 ? (
+                              <Badge label={`${proj.inProgressSteps} active`} variant="accent" dot />
+                            ) : (
+                              <Text style={styles.progressPercentSub}>
+                                {isComplete ? 'Done' : `${100 - proj.progressPercent}% left`}
+                              </Text>
+                            )}
+                          </View>
+                          <ProgressBar
+                            percent={proj.progressPercent}
+                            inProgressPercent={inProgressPct}
+                            height={9}
+                          />
+                        </View>
+                      )}
 
                       <View style={styles.rowBetween}>
                         <View style={styles.locRow}>
@@ -365,6 +516,7 @@ export function ProjectsScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
+  chips: { gap: spacing.xs, paddingVertical: 2 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
   cardTitle: { fontSize: 15, fontWeight: '700', color: colors.onSurface },
