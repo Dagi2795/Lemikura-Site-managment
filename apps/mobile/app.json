@@ -29,11 +29,11 @@
         "android.permission.ACCESS_BACKGROUND_LOCATION"
       ]
     },
+    "owner": "astu",
     "extra": {
       "eas": {
-        "projectId": "c1ca4875-69ad-436c-b010-5f02e5e37e72"
+        "projectId": "568289f4-040f-4f4d-afdb-102b00cc23e9"
       }
-    },
-    "owner": "dagi27s-team"
+    }
   }
 }
