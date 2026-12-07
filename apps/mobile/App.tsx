@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -58,6 +58,11 @@ export default function App() {
         <StatusBar style="dark" />
         {!initialized ? (
           <View style={styles.splash}>
+            <Image
+              source={require('./assets/splash-icon.png')}
+              style={styles.splashLogo}
+              resizeMode="contain"
+            />
             <ActivityIndicator size="large" color={colors.primary} />
             <Text style={styles.splashText}>{APP_NAME}</Text>
           </View>
@@ -75,7 +80,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 12,
+    gap: 14,
+  },
+  splashLogo: {
+    width: 112,
+    height: 112,
+    borderRadius: 24,
   },
   splashText: {
     fontSize: 18,

@@ -24,6 +24,7 @@ import {
   SectionHeader,
   StateNotice,
   VisitStatusBadge,
+  WelcomeBanner,
 } from '../components/ui';
 import {
   apiClient,
@@ -113,8 +114,8 @@ export function AdminDashboardScreen({
   const metrics = metricsQuery.data;
   const trimmedSearch = search.trim();
   const whereaboutsItems = whereaboutsQuery.data?.items ?? [];
-  const greeting = getEthiopianGreeting().replace(/,$/, '');
-  const todayEc = formatEthiopianDate(new Date());
+  const greeting = getEthiopianGreeting(new Date(), 'en').replace(/,$/, '');
+  const todayEc = formatEthiopianDate(new Date(), 'am');
 
   const totalUsersCard = metrics ? (
     <Pressable
@@ -180,20 +181,13 @@ export function AdminDashboardScreen({
 
   return (
     <View style={styles.root}>
-      <SafeTopHeader>
-        <View style={styles.headerLeft}>
-          <Avatar name={user?.fullName ?? 'AD'} size="md" variant="primary" />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.greeting} numberOfLines={1}>
-              {greeting} · {todayEc}
-            </Text>
-            <Text style={[styles.userName, { fontSize: scaleSize(17) }]} numberOfLines={1}>
-              {user?.fullName}
-            </Text>
-          </View>
-        </View>
-        <Badge label={primaryRole} variant="primary" />
-      </SafeTopHeader>
+      <SafeTopHeader
+        title="Operations Hub"
+        subtitle={`${DEFAULT_SUB_CITY} Sub-city`}
+        icon="dashboard"
+        tone="primary"
+        rightElement={<Badge label={primaryRole} variant="primary" />}
+      />
 
       <ResponsiveScrollBody
         keyboardShouldPersistTaps="handled"
@@ -213,6 +207,14 @@ export function AdminDashboardScreen({
           />
         }
       >
+        <WelcomeBanner
+          greeting={greeting}
+          fullName={user?.fullName ?? 'Administrator'}
+          subtitle="Addis Ababa Construction Permit Authority · Site Tracking"
+          dateLabel={todayEc}
+          highlightText={metrics ? `${metrics.activeVisitsCount} on-site now` : primaryRole}
+        />
+
         <SearchBar
           value={search}
           onChangeText={setSearch}
@@ -262,7 +264,7 @@ export function AdminDashboardScreen({
                             <Text style={styles.siteName} numberOfLines={1}>{emp.activeVisit.siteName}</Text>
                             <Text style={styles.monoSub}>
                               {emp.activeVisit.subCity}, Woreda {emp.activeVisit.woreda} ·{' '}
-                              {emp.activeVisit.permitNumber} · {formatAddisAbabaTime(emp.activeVisit.startedAt)}
+                              {emp.activeVisit.permitNumber} · {formatAddisAbabaTime(emp.activeVisit.startedAt, 'am')}
                             </Text>
                           </>
                         ) : emp.lastVisit ? (
@@ -274,6 +276,7 @@ export function AdminDashboardScreen({
                               Woreda {emp.lastVisit.woreda} ·{' '}
                               {formatAddisAbabaDateTime(
                                 emp.lastVisit.finishedAt ?? emp.lastVisit.startedAt,
+                                'am',
                               )}
                             </Text>
                           </>
@@ -400,7 +403,7 @@ export function AdminDashboardScreen({
                         <Text style={[styles.monoSub, { flex: 1 }]} numberOfLines={1}>
                           Woreda {visit.woreda} · {visit.permitNumber}
                         </Text>
-                        <Text style={styles.monoSub}>{formatAddisAbabaTime(visit.startedAt)}</Text>
+                        <Text style={styles.monoSub}>{formatAddisAbabaTime(visit.startedAt, 'am')}</Text>
                       </View>
                     </Card>
                   </Pressable>
@@ -433,7 +436,7 @@ export function AdminDashboardScreen({
                       {log.actorName ?? 'System'} · {log.action}
                     </Text>
                     <Text style={styles.monoSub}>
-                      {formatAddisAbabaDateTime(log.occurredAt)} · {log.outcome}
+                      {formatAddisAbabaDateTime(log.occurredAt, 'am')} · {log.outcome}
                     </Text>
                   </View>
                 ))}
@@ -483,9 +486,6 @@ export function AdminDashboardScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 },
-  greeting: { fontSize: 12, color: colors.onSurfaceVariant },
-  userName: { fontWeight: '700', color: colors.onSurface },
   heroKpi: {
     flexDirection: 'row',
     alignItems: 'center',

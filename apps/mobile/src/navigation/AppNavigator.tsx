@@ -17,6 +17,8 @@ import { ManagementHubScreen } from '../screens/ManagementHubScreen';
 import { MyVisitsScreen } from '../screens/MyVisitsScreen';
 import { PermissionsCatalogScreen } from '../screens/PermissionsCatalogScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
+import { ProjectDetailScreen } from '../screens/ProjectDetailScreen';
+import { ProjectsScreen } from '../screens/ProjectsScreen';
 import { ReportsHistoryScreen } from '../screens/ReportsHistoryScreen';
 import { RoleDetailScreen } from '../screens/RoleDetailScreen';
 import { RolesListScreen } from '../screens/RolesListScreen';
@@ -42,7 +44,7 @@ function useTabBarScreenOptions() {
     tabBarInactiveTintColor: colors.onSurfaceVariant,
     tabBarLabelPosition: (isTablet ? 'beside-icon' : 'below-icon') as 'beside-icon' | 'below-icon',
     tabBarLabelStyle: {
-      fontSize: isCompact ? 10 : isTablet ? 13 : 11,
+      fontSize: isCompact ? 9.5 : isTablet ? 13 : 10.5,
       fontWeight: '600' as const,
       marginTop: isTablet ? 0 : 2,
     },
@@ -62,7 +64,9 @@ function useTabBarScreenOptions() {
 }
 
 function EmployeeTabs() {
+  const user = useAuthStore((s) => s.user);
   const screenOptions = useTabBarScreenOptions();
+  const canProjects = hasPermission(user, PERMISSION_KEYS.PROJECTS_READ);
 
   return (
     <Tab.Navigator screenOptions={screenOptions}>
@@ -84,6 +88,18 @@ function EmployeeTabs() {
           ),
         }}
       />
+      {canProjects ? (
+        <Tab.Screen
+          name="ProjectsTab"
+          component={ProjectsScreen}
+          options={{
+            title: 'Projects',
+            tabBarIcon: ({ color, size }) => (
+              <MaterialIcons name="account-tree" size={size} color={color} />
+            ),
+          }}
+        />
+      ) : null}
       <Tab.Screen
         name="ProfileTab"
         component={ProfileScreen}
@@ -102,6 +118,7 @@ function AdminTabs() {
   const user = useAuthStore((s) => s.user);
   const screenOptions = useTabBarScreenOptions();
   const canMonitor = hasPermission(user, PERMISSION_KEYS.VISITS_MONITOR);
+  const canProjects = hasPermission(user, PERMISSION_KEYS.PROJECTS_READ);
   const canManage = hasAnyPermission(user, [
     PERMISSION_KEYS.USERS_READ,
     PERMISSION_KEYS.ROLES_READ,
@@ -125,6 +142,18 @@ function AdminTabs() {
           ),
         }}
       />
+      {canProjects ? (
+        <Tab.Screen
+          name="ProjectsTab"
+          component={ProjectsScreen}
+          options={{
+            title: 'Projects',
+            tabBarIcon: ({ color, size }) => (
+              <MaterialIcons name="account-tree" size={size} color={color} />
+            ),
+          }}
+        />
+      ) : null}
       {canMonitor ? (
         <Tab.Screen
           name="SiteVisitsTab"
@@ -224,6 +253,11 @@ export function AppNavigator() {
               name="MyVisits"
               component={MyVisitsScreen}
               options={{ title: 'My Visits' }}
+            />
+            <Stack.Screen
+              name="ProjectDetail"
+              component={ProjectDetailScreen}
+              options={{ title: 'Project Progress' }}
             />
             <Stack.Screen
               name="StartSiteVisit"

@@ -142,7 +142,8 @@ export function UserFormScreen({
   return (
     <KeyboardAvoidingView
       style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 80}
     >
       <ResponsiveScrollBody form keyboardShouldPersistTaps="handled">
         {mode === 'edit' && userQuery.data ? (

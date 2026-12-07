@@ -131,7 +131,7 @@ export function AuditLogsScreen() {
 
                     <View style={styles.timeRow}>
                       <MaterialIcons name="schedule" size={13} color={colors.onSurfaceVariant} />
-                      <Text style={styles.timeText}>{formatAddisAbabaDateTime(log.occurredAt)}</Text>
+                      <Text style={styles.timeText}>{formatAddisAbabaDateTime(log.occurredAt, 'am')}</Text>
                     </View>
                   </Card>
                 );

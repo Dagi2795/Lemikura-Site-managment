@@ -135,8 +135,11 @@ export function LiveMonitoringScreen({
         await apiClient.visits.correctTimestamps(selectedVisit.id, parsed);
       }
       setSelectedVisit(null);
-      await queryClient.invalidateQueries({ queryKey: ['visits'] });
-      await queryClient.invalidateQueries({ queryKey: ['auditLogs'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['visits'] }),
+        queryClient.invalidateQueries({ queryKey: ['projects'] }),
+        queryClient.invalidateQueries({ queryKey: ['auditLogs'] }),
+      ]);
     } catch (error) {
       if (error instanceof ApiClientError) {
         setModalError(error.message);
@@ -305,7 +308,7 @@ export function LiveMonitoringScreen({
                           <View style={styles.metaInlineRow}>
                             <MaterialIcons name="schedule" size={14} color={colors.onSurfaceVariant} />
                             <Text style={styles.metaInlineText}>
-                              Started {formatAddisAbabaTime(emp.activeVisit.startedAt)}
+                              Started {formatAddisAbabaTime(emp.activeVisit.startedAt, 'am')}
                             </Text>
                           </View>
                         </View>
@@ -323,6 +326,7 @@ export function LiveMonitoringScreen({
                               Woreda {emp.lastVisit.woreda} ·{' '}
                               {formatAddisAbabaDateTime(
                                 emp.lastVisit.finishedAt ?? emp.lastVisit.startedAt,
+                                'am',
                               )}
                             </Text>
                           </View>
@@ -427,7 +431,7 @@ export function LiveMonitoringScreen({
                           {visit.subCity}, Woreda {visit.woreda}
                         </Text>
                       </View>
-                      <Text style={styles.metaInlineText}>{formatAddisAbabaTime(visit.startedAt)}</Text>
+                      <Text style={styles.metaInlineText}>{formatAddisAbabaTime(visit.startedAt, 'am')}</Text>
                     </View>
                   </View>
                 </Pressable>

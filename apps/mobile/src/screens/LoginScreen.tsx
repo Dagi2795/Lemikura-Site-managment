@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -16,12 +17,13 @@ import { ApiClientError } from '@repo/api-client';
 import { Badge, Button, Card, NoticeBanner, TextField } from '../components/ui';
 import { API_BASE_URL, apiClient } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
-import { useResponsiveLayout } from '../theme/responsive';
+import { useKeyboardVisible, useResponsiveLayout } from '../theme/responsive';
 import { cardShadow, colors, radii, spacing } from '../theme/tokens';
 
 export function LoginScreen() {
   const setSession = useAuthStore((s) => s.setSession);
   const insets = useSafeAreaInsets();
+  const keyboardVisible = useKeyboardVisible();
   const { horizontalPadding, isTablet, isLandscape, scaleSize } = useResponsiveLayout();
 
   const [identifier, setIdentifier] = useState('');
@@ -65,36 +67,47 @@ export function LoginScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 12}
     >
       <View
         style={[
           styles.topBackdrop,
-          { height: isLandscape && !isTablet ? 140 : isTablet ? 260 : 220 },
+          { height: keyboardVisible ? 110 : isLandscape && !isTablet ? 140 : isTablet ? 260 : 220 },
         ]}
       />
       <ScrollView
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={[
           styles.scrollContent,
           {
-            paddingTop: Math.max(insets.top, 16) + spacing.md,
-            paddingBottom: Math.max(insets.bottom, 16) + spacing.md,
+            justifyContent: keyboardVisible ? 'flex-start' : 'center',
+            paddingTop: Math.max(insets.top, 12) + (keyboardVisible ? spacing.sm : spacing.md),
+            paddingBottom: Math.max(insets.bottom, 16) + spacing.lg,
             paddingLeft: Math.max(insets.left, horizontalPadding),
             paddingRight: Math.max(insets.right, horizontalPadding),
           },
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={[styles.container, { maxWidth: isTablet ? 440 : 400 }]}>
+        <View style={[styles.container, { maxWidth: isTablet ? 440 : 400, gap: keyboardVisible ? spacing.md : spacing.lg }]}>
           <View style={styles.brandHeader}>
-            <View style={[styles.brandBadge, cardShadow]}>
-              <MaterialIcons name="domain-verification" size={30} color={colors.onPrimary} />
-            </View>
+            {!keyboardVisible ? (
+              <View style={[styles.brandBadge, cardShadow]}>
+                <Image
+                  source={require('../../assets/icon.png')}
+                  style={styles.brandLogoImage}
+                  resizeMode="cover"
+                />
+              </View>
+            ) : null}
             <Badge label={`${DEFAULT_SUB_CITY} Sub-City`} variant="primary" />
-            <Text style={[styles.brandTitle, { fontSize: scaleSize(25) }]}>{APP_NAME}</Text>
-            <Text style={styles.brandSubtitle}>
-              Field inspection &amp; permit governance portal
-            </Text>
+            <Text style={[styles.brandTitle, { fontSize: scaleSize(keyboardVisible ? 20 : 25) }]}>{APP_NAME}</Text>
+            {!keyboardVisible ? (
+              <Text style={styles.brandSubtitle}>
+                Field inspection &amp; permit governance portal
+              </Text>
+            ) : null}
           </View>
 
           <Card tone="primary" style={styles.authCard}>
@@ -150,9 +163,7 @@ export function LoginScreen() {
 
           <View style={styles.footerPill}>
             <MaterialIcons name="schedule" size={14} color={colors.secondary} />
-            <Text style={styles.footerText}>
-              Ethiopian Calendar &amp; Time (UTC+3)
-            </Text>
+            <Text style={styles.footerText}>Ethiopian Calendar (Amharic Dates · UTC+3)</Text>
           </View>
         </View>
       </ScrollView>
@@ -188,13 +199,20 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   brandBadge: {
-    width: 64,
-    height: 64,
-    borderRadius: radii.lg,
-    backgroundColor: colors.primary,
+    width: 84,
+    height: 84,
+    borderRadius: 20,
+    backgroundColor: colors.primaryContainer,
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 4,
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  brandLogoImage: {
+    width: '100%',
+    height: '100%',
   },
   brandTitle: {
     fontWeight: '700',

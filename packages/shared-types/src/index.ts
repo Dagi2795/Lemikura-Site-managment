@@ -1,4 +1,4 @@
-export const APP_NAME = 'Lemikura Site Tracker' as const;
+export const APP_NAME = 'Lemikura Site' as const;
 
 export const DISPLAY_TIMEZONE = 'Africa/Addis_Ababa' as const;
 
@@ -45,6 +45,9 @@ export const PERMISSION_KEYS = {
 
   AUDIT_READ: 'audit.read',
   EXPORTS_CREATE: 'exports.create',
+
+  PROJECTS_READ: 'projects.read',
+  PROJECTS_CREATE: 'projects.create',
 } as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[keyof typeof PERMISSION_KEYS];
@@ -55,6 +58,7 @@ export type PermissionCategory =
   | 'Permissions'
   | 'Site Visits (Field)'
   | 'Site Visits (Governance)'
+  | 'Projects'
   | 'Audit & Exports';
 
 export interface PermissionDefinition {
@@ -193,6 +197,16 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     category: 'Audit & Exports',
     description: 'Generate and export permitted CSV/PDF site visit reports',
   },
+  {
+    code: PERMISSION_KEYS.PROJECTS_READ,
+    category: 'Projects',
+    description: 'View construction projects, inspection steps, and progress',
+  },
+  {
+    code: PERMISSION_KEYS.PROJECTS_CREATE,
+    category: 'Projects',
+    description: 'Create multi-step inspection projects',
+  },
 ] as const;
 
 export type VisitStatus = 'in_progress' | 'completed' | 'cancelled';
@@ -301,8 +315,45 @@ export interface SiteVisitReportDto {
   correctedByName: string | null;
   originalStartedAt: string | null;
   originalFinishedAt: string | null;
+  projectStepId?: string | null;
+  projectName?: string | null;
+  projectStepNumber?: number | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export type ProjectStepStatus = 'pending' | 'in_progress' | 'completed';
+
+export interface ProjectStepDto {
+  id: string;
+  projectId: string;
+  stepNumber: number;
+  title: string;
+  status: ProjectStepStatus;
+  activeVisit: SiteVisitReportDto | null;
+  completedVisit: SiteVisitReportDto | null;
+  lastVisit: SiteVisitReportDto | null;
+}
+
+export interface ProjectSummaryDto {
+  id: string;
+  name: string;
+  permitNumber: string;
+  siteAddress: string;
+  subCity: string;
+  woreda: string;
+  totalSteps: number;
+  completedSteps: number;
+  inProgressSteps: number;
+  progressPercent: number;
+  createdById: string;
+  createdByName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProjectDetailDto extends ProjectSummaryDto {
+  steps: ProjectStepDto[];
 }
 
 export interface PaginatedResponse<T> {
@@ -376,6 +427,12 @@ export interface AuditFilterParams {
   outcome?: 'SUCCESS' | 'FAILURE';
   fromDate?: string;
   toDate?: string;
+  page?: number;
+  pageSize?: number;
+}
+
+export interface ProjectFilterParams {
+  search?: string;
   page?: number;
   pageSize?: number;
 }

@@ -32,6 +32,59 @@ const TONE_PALETTE: Record<Tone, { bg: string; fg: string; border: string }> = {
   neutral: { bg: colors.surfaceContainer, fg: colors.onSurfaceVariant, border: colors.outlineVariant },
 };
 
+export function WelcomeBanner({
+  greeting,
+  fullName,
+  roleLabel,
+  dateLabel,
+  subtitle,
+  highlightText,
+}: {
+  greeting: string;
+  fullName: string;
+  roleLabel?: string;
+  dateLabel: string;
+  subtitle?: string;
+  highlightText?: string;
+}) {
+  const { isCompact, scaleSize } = useResponsiveLayout();
+
+  return (
+    <View style={[styles.welcomeBanner, isCompact ? { padding: spacing.md } : null, cardShadow]}>
+      <View style={styles.welcomeHeaderRow}>
+        <Avatar name={fullName || 'LK'} size="md" variant="soft" />
+        <View style={styles.welcomeTextCol}>
+          <Text style={styles.welcomeGreeting} numberOfLines={1}>
+            {greeting}
+          </Text>
+          <Text style={[styles.welcomeName, { fontSize: scaleSize(21) }]} numberOfLines={2}>
+            {fullName}
+          </Text>
+          {subtitle ? (
+            <Text style={styles.welcomeSubtitle} numberOfLines={1}>
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
+      </View>
+
+      <View style={styles.welcomeFooterStrip}>
+        <View style={styles.welcomeDateGroup}>
+          <MaterialIcons name="event" size={16} color={colors.accentContainer} />
+          <Text style={styles.welcomeDateText}>{dateLabel}</Text>
+        </View>
+        {highlightText || roleLabel ? (
+          <View style={styles.welcomePill}>
+            <Text style={styles.welcomePillText} numberOfLines={1}>
+              {highlightText ?? roleLabel}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
 export function SafeTopHeader({
   children,
   title,
@@ -147,7 +200,8 @@ export function ResponsiveScrollBody({
   return (
     <ScrollView
       style={{ flex: 1 }}
-      keyboardShouldPersistTaps={keyboardShouldPersistTaps}
+      automaticallyAdjustKeyboardInsets
+      keyboardShouldPersistTaps={keyboardShouldPersistTaps ?? 'handled'}
       refreshControl={refreshControl}
       contentContainerStyle={{
         paddingTop: sectionGap,
@@ -470,8 +524,12 @@ export function Badge({
 }
 
 export function VisitStatusBadge({ status }: { status: 'in_progress' | 'completed' | 'cancelled' }) {
-  if (status === 'in_progress') return <Badge label="In Progress" variant="accent" dot />;
-  if (status === 'completed') return <Badge label="Completed" variant="success" />;
+  if (status === 'in_progress') {
+    return <Badge label="In Progress" variant="accent" dot />;
+  }
+  if (status === 'completed') {
+    return <Badge label="Completed" variant="success" />;
+  }
   return <Badge label="Cancelled" variant="error" />;
 }
 
@@ -789,6 +847,40 @@ export function StateNotice({
   );
 }
 
+export function CreatorStrip({
+  label = 'Created by',
+  name,
+  dateText,
+  compact = false,
+}: {
+  label?: string;
+  name: string;
+  dateText?: string;
+  compact?: boolean;
+}) {
+  return (
+    <View style={[styles.creatorStrip, compact ? styles.creatorStripCompact : null]}>
+      <Avatar name={name || 'NA'} size={compact ? 'sm' : 'md'} variant="soft" />
+      <View style={styles.creatorMeta}>
+        <Text style={styles.creatorLabel} numberOfLines={1}>
+          {label}
+        </Text>
+        <Text style={[styles.creatorName, compact ? styles.creatorNameCompact : null]} numberOfLines={1}>
+          {name}
+        </Text>
+      </View>
+      {dateText ? (
+        <View style={styles.creatorDatePill}>
+          <MaterialIcons name="event" size={12} color={colors.secondary} />
+          <Text style={styles.creatorDateText} numberOfLines={1}>
+            {dateText}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 export function ModalDialog({
   visible,
   title,
@@ -812,7 +904,7 @@ export function ModalDialog({
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView
         style={[styles.modalBackdrop, { paddingHorizontal: horizontalPadding }]}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <View style={[styles.modalCard, cardShadow, { maxWidth: modalMaxWidth }]}>
           <View style={styles.modalHeader}>
@@ -832,6 +924,7 @@ export function ModalDialog({
           <ScrollView
             style={styles.modalBody}
             contentContainerStyle={{ gap: spacing.sm }}
+            automaticallyAdjustKeyboardInsets
             keyboardShouldPersistTaps="handled"
           >
             {children}
@@ -840,6 +933,101 @@ export function ModalDialog({
         </View>
       </KeyboardAvoidingView>
     </Modal>
+  );
+}
+
+export function ProgressBar({
+  percent,
+  inProgressPercent = 0,
+  height = 10,
+  onDark = false,
+}: {
+  percent: number;
+  inProgressPercent?: number;
+  height?: number;
+  onDark?: boolean;
+}) {
+  const safeDone = Math.max(0, Math.min(100, percent));
+  const safeActive = Math.max(0, Math.min(100 - safeDone, inProgressPercent));
+  const trackBg = onDark ? 'rgba(255,255,255,0.2)' : colors.surfaceContainer;
+  const doneBg = safeDone >= 100 ? colors.accent : onDark ? '#34D399' : colors.accent;
+  const activeBg = onDark ? '#A5B4FC' : colors.secondary;
+
+  return (
+    <View
+      style={{
+        width: '100%',
+        height,
+        borderRadius: radii.full,
+        backgroundColor: trackBg,
+        overflow: 'hidden',
+        flexDirection: 'row',
+      }}
+    >
+      {safeDone > 0 ? (
+        <View
+          style={{
+            width: `${safeDone}%`,
+            height: '100%',
+            backgroundColor: doneBg,
+          }}
+        />
+      ) : null}
+      {safeActive > 0 ? (
+        <View
+          style={{
+            width: `${safeActive}%`,
+            height: '100%',
+            backgroundColor: activeBg,
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+export function StepBlockMatrix({
+  steps,
+}: {
+  steps: ReadonlyArray<{ stepNumber: number; status: 'pending' | 'in_progress' | 'completed' }>;
+}) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      {steps.map((s) => {
+        const isDone = s.status === 'completed';
+        const isActive = s.status === 'in_progress';
+        const bg = isDone
+          ? '#10B981'
+          : isActive
+            ? '#6366F1'
+            : 'rgba(255,255,255,0.14)';
+        const borderColor = isDone
+          ? '#34D399'
+          : isActive
+            ? '#A5B4FC'
+            : 'rgba(255,255,255,0.26)';
+        return (
+          <View
+            key={s.stepNumber}
+            style={{
+              minWidth: 28,
+              height: 28,
+              paddingHorizontal: 6,
+              borderRadius: radii.sm,
+              backgroundColor: bg,
+              borderWidth: 1,
+              borderColor,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Text style={{ fontSize: 11, fontWeight: '700', color: '#FFFFFF', fontVariant: ['tabular-nums'] }}>
+              {s.stepNumber}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
   );
 }
 
@@ -1208,5 +1396,127 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceLow,
     borderTopWidth: 1,
     borderTopColor: colors.outlineVariant,
+  },
+  welcomeBanner: {
+    width: '100%',
+    backgroundColor: colors.primary,
+    borderRadius: radii.lg,
+    padding: spacing.lg,
+    gap: spacing.md,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  welcomeHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  welcomeTextCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  welcomeGreeting: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.secondaryContainer,
+    letterSpacing: 0.2,
+  },
+  welcomeName: {
+    fontWeight: '700',
+    color: colors.onPrimary,
+  },
+  welcomeSubtitle: {
+    fontSize: 12,
+    color: 'rgba(255, 255, 255, 0.78)',
+    marginTop: 2,
+  },
+  welcomeFooterStrip: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    borderRadius: radii.default,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  welcomeDateGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexShrink: 1,
+  },
+  welcomeDateText: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: colors.onPrimary,
+    flexShrink: 1,
+  },
+  welcomePill: {
+    backgroundColor: colors.accent,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radii.full,
+  },
+  welcomePillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.onAccent,
+  },
+  creatorStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.surfaceContainer,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    borderRadius: radii.default,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  creatorStripCompact: {
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    gap: 8,
+  },
+  creatorMeta: {
+    flex: 1,
+    minWidth: 0,
+    gap: 1,
+  },
+  creatorLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.onSurfaceVariant,
+    textTransform: 'uppercase',
+    letterSpacing: 0.4,
+  },
+  creatorName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.onSurface,
+  },
+  creatorNameCompact: {
+    fontSize: 12.5,
+  },
+  creatorDatePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.surfaceLowest,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    borderRadius: radii.full,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    maxWidth: '46%',
+  },
+  creatorDateText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.secondary,
+    flexShrink: 1,
   },
 });

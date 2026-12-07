@@ -106,6 +106,6 @@ export async function downloadAndShareVisitExport(
 
   await Sharing.shareAsync(file.uri, {
     mimeType,
-    dialogTitle: `Share Lemikura Site Tracker ${format.toUpperCase()} Report`,
+    dialogTitle: `Share Lemikura Site ${format.toUpperCase()} Report`,
   });
 }

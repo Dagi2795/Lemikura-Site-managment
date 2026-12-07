@@ -8,7 +8,7 @@ import { ApiClientError } from '@repo/api-client';
 import { Button, Card, IconBox, NoticeBanner, TextField } from '../components/ui';
 import { apiClient } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
-import { useResponsiveLayout } from '../theme/responsive';
+import { useKeyboardVisible, useResponsiveLayout } from '../theme/responsive';
 import { colors, spacing } from '../theme/tokens';
 
 export function ForceChangePasswordScreen() {
@@ -16,6 +16,7 @@ export function ForceChangePasswordScreen() {
   const refreshToken = useAuthStore((s) => s.refreshToken);
   const clearSession = useAuthStore((s) => s.clearSession);
   const insets = useSafeAreaInsets();
+  const keyboardVisible = useKeyboardVisible();
   const { horizontalPadding, isTablet, scaleSize } = useResponsiveLayout();
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -91,14 +92,17 @@ export function ForceChangePasswordScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 12}
     >
       <ScrollView
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={[
           styles.content,
           {
-            paddingTop: Math.max(insets.top, 16) + spacing.md,
-            paddingBottom: Math.max(insets.bottom, 16) + spacing.md,
+            justifyContent: keyboardVisible ? 'flex-start' : 'center',
+            paddingTop: Math.max(insets.top, 12) + spacing.md,
+            paddingBottom: Math.max(insets.bottom, 16) + spacing.lg,
             paddingLeft: Math.max(insets.left, horizontalPadding),
             paddingRight: Math.max(insets.right, horizontalPadding),
           },

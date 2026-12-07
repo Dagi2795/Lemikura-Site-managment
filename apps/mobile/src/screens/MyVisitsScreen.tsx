@@ -151,7 +151,7 @@ export function MyVisitsScreen({
 
                     <View style={styles.rowBetween}>
                       <Text style={styles.timeSub} numberOfLines={1}>
-                        {formatAddisAbabaDateTime(visit.startedAt)}
+                        {formatAddisAbabaDateTime(visit.startedAt, 'am')}
                         {visit.status === 'cancelled' && visit.cancelReason
                           ? ` · ${visit.cancelReason}`
                           : ''}

@@ -121,7 +121,7 @@ export function ProfileScreen({
           <InfoRow label="Sub-city Scope" value={DEFAULT_SUB_CITY} icon="location-city" />
           <InfoRow
             label="Calendar & Time"
-            value={`Ethiopian · ${DISPLAY_TIMEZONE}`}
+            value={`Ethiopian (Amharic Dates) · ${DISPLAY_TIMEZONE}`}
             icon="schedule"
           />
           <InfoRow

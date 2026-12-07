@@ -10,13 +10,16 @@
     },
     "preview": {
       "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://staging-api.example.com"
+        "EXPO_PUBLIC_API_URL": "https://lemikura-site-managment-backend.vercel.app"
       }
     },
     "production": {
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://api.example.com"
+        "EXPO_PUBLIC_API_URL": "https://lemikura-site-managment-backend.vercel.app"
       }
     }
   },

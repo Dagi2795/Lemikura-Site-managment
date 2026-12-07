@@ -130,7 +130,8 @@ export function RoleDetailScreen({
   return (
     <KeyboardAvoidingView
       style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 80}
     >
       <ResponsiveScrollBody keyboardShouldPersistTaps="handled">
         {role.isSystem ? (

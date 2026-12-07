@@ -58,7 +58,10 @@ export function ActiveVisitScreen({
     try {
       await apiClient.visits.finish(visitId, { completionNotes });
       setFinishVisible(false);
-      await queryClient.invalidateQueries({ queryKey: ['visits'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['visits'] }),
+        queryClient.invalidateQueries({ queryKey: ['projects'] }),
+      ]);
       navigation.goBack();
     } catch (error) {
       setActionError(error instanceof ApiClientError ? error.message : 'Could not finish visit.');
@@ -80,7 +83,10 @@ export function ActiveVisitScreen({
     try {
       await apiClient.visits.cancel(visitId, parsed.data.reason);
       setCancelVisible(false);
-      await queryClient.invalidateQueries({ queryKey: ['visits'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['visits'] }),
+        queryClient.invalidateQueries({ queryKey: ['projects'] }),
+      ]);
       navigation.goBack();
     } catch (error) {
       setCancelErr(error instanceof ApiClientError ? error.message : 'Could not cancel visit.');
@@ -133,7 +139,7 @@ export function ActiveVisitScreen({
           </Text>
 
           <View style={styles.startedPill}>
-            <Text style={styles.timerSub}>Started {formatAddisAbabaDateTime(visit.startedAt)}</Text>
+            <Text style={styles.timerSub}>Started {formatAddisAbabaDateTime(visit.startedAt, 'am')}</Text>
           </View>
         </View>
 
@@ -144,6 +150,14 @@ export function ActiveVisitScreen({
           </View>
 
           <InfoRow label="Building Permit" value={visit.permitNumber} icon="confirmation-number" mono />
+          {visit.projectName && visit.projectStepNumber ? (
+            <InfoRow
+              label="Project Step"
+              value={`${visit.projectName} · Step ${visit.projectStepNumber}`}
+              icon="account-tree"
+              valueColor={colors.secondary}
+            />
+          ) : null}
           <InfoRow label="Site Address" value={visit.siteAddress} icon="place" />
           <InfoRow
             label="Sub-city & Woreda"
@@ -152,7 +166,7 @@ export function ActiveVisitScreen({
           />
           <InfoRow
             label="Start Time (Eth.)"
-            value={formatAddisAbabaTime(visit.startedAt)}
+            value={formatAddisAbabaTime(visit.startedAt, 'am')}
             icon="schedule"
             mono
           />
@@ -212,7 +226,7 @@ export function ActiveVisitScreen({
         }
       >
         <View style={styles.summaryBox}>
-          <InfoRow label="Start Time (Eth.)" value={formatAddisAbabaTime(visit.startedAt)} mono />
+          <InfoRow label="Start Time (Eth.)" value={formatAddisAbabaTime(visit.startedAt, 'am')} mono />
           <InfoRow
             label="Elapsed Duration"
             value={formatDuration(visit.startedAt, null, nowMs)}
