@@ -244,6 +244,7 @@ export const startSiteVisitSchema = z.object({
     .max(2000)
     .optional()
     .or(z.literal('').transform(() => undefined)),
+  projectStepId: z.string().trim().min(1).optional(),
 });
 
 export const finishSiteVisitSchema = z.object({
@@ -311,6 +312,31 @@ export const employeeWhereaboutsFilterSchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(50),
 });
 
+export const createProjectSchema = z.object({
+  name: z.string().trim().min(2, 'Project name is required.').max(160),
+  permitNumber: z
+    .string()
+    .trim()
+    .min(3, 'Building permit number is required.')
+    .max(64, 'Building permit number is too long.'),
+  siteAddress: z.string().trim().min(2, 'Site address is required.').max(240),
+  subCity: subCitySchema.default('Lemi Kura'),
+  woreda: z.string().trim().min(1, 'Woreda is required.').max(32),
+  totalSteps: z.coerce
+    .number()
+    .int('Enter a whole number of steps.')
+    .min(1, 'Project must have at least 1 step.')
+    .max(50, 'Project can have at most 50 steps.'),
+});
+
+export const projectFilterSchema = z.object({
+  search: z.string().trim().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export type AppLocale = 'en' | 'am';
+
 export const ETHIOPIAN_MONTHS = [
   'Meskerem',
   'Tikimt',
@@ -325,6 +351,22 @@ export const ETHIOPIAN_MONTHS = [
   'Hamle',
   'Nehase',
   'Pagume',
+] as const;
+
+export const ETHIOPIAN_MONTHS_AM = [
+  'መስከረም',
+  'ጥቅምት',
+  'ኅዳር',
+  'ታኅሣሥ',
+  'ጥር',
+  'የካቲት',
+  'መጋቢት',
+  'ሚያዝያ',
+  'ግንቦት',
+  'ሰኔ',
+  'ሐምሌ',
+  'ነሐሴ',
+  'ጳጉሜ',
 ] as const;
 
 const EAT_OFFSET_MS = 3 * 60 * 60 * 1000;
@@ -357,7 +399,7 @@ export function gregorianToEthiopianDate(
   gy: number,
   gm: number,
   gd: number,
-): { year: number; month: number; day: number; monthName: string } {
+): { year: number; month: number; day: number; monthName: string; monthNameAm: string } {
   const a = Math.floor((14 - gm) / 12);
   const y = gy + 4800 - a;
   const m = gm + 12 * a - 3;
@@ -379,42 +421,72 @@ export function gregorianToEthiopianDate(
   const month = Math.floor(n / 30) + 1;
   const day = (n % 30) + 1;
   const monthName = ETHIOPIAN_MONTHS[month - 1] ?? 'Pagume';
+  const monthNameAm = ETHIOPIAN_MONTHS_AM[month - 1] ?? 'ጳጉሜ';
 
-  return { year, month, day, monthName };
+  return { year, month, day, monthName, monthNameAm };
 }
 
-export function formatEthiopianDate(isoUtc: string | Date): string {
+export function formatEthiopianDate(isoUtc: string | Date, locale: AppLocale = 'en'): string {
   const parts = getAddisAbabaParts(isoUtc);
-  if (!parts) return 'Invalid date';
+  if (!parts) return locale === 'am' ? 'ልክ ያልሆነ ቀን' : 'Invalid date';
   const ec = gregorianToEthiopianDate(parts.year, parts.month, parts.day);
-  return `${ec.monthName} ${String(ec.day).padStart(2, '0')}, ${ec.year} E.C.`;
+  const dayStr = String(ec.day).padStart(2, '0');
+  if (locale === 'am') {
+    return `${ec.monthNameAm} ${dayStr}, ${ec.year} ዓ.ም.`;
+  }
+  return `${ec.monthName} ${dayStr}, ${ec.year} E.C.`;
 }
 
-export function formatEthiopianTime(isoUtc: string | Date, includeSeconds = false): string {
+export function formatEthiopianTime(
+  isoUtc: string | Date,
+  includeSeconds = false,
+  locale: AppLocale = 'en',
+): string {
   const parts = getAddisAbabaParts(isoUtc);
   if (!parts) return '--:--';
   const ethHour = ((parts.hour + 18) % 12) || 12;
   const mm = String(parts.minute).padStart(2, '0');
   const ss = String(parts.second).padStart(2, '0');
   const period =
-    parts.hour >= 6 && parts.hour < 12
-      ? 'Morning'
-      : parts.hour >= 12 && parts.hour < 18
-        ? 'Afternoon'
-        : parts.hour >= 18
-          ? 'Evening'
-          : 'Night';
+    locale === 'am'
+      ? parts.hour >= 6 && parts.hour < 12
+        ? 'ጠዋት'
+        : parts.hour >= 12 && parts.hour < 18
+          ? 'ከሰዓት'
+          : parts.hour >= 18
+            ? 'ማታ'
+            : 'ሌሊት'
+      : parts.hour >= 6 && parts.hour < 12
+        ? 'Morning'
+        : parts.hour >= 12 && parts.hour < 18
+          ? 'Afternoon'
+          : parts.hour >= 18
+            ? 'Evening'
+            : 'Night';
   return includeSeconds ? `${ethHour}:${mm}:${ss} ${period}` : `${ethHour}:${mm} ${period}`;
 }
 
-export function formatEthiopianDateTime(isoUtc: string | Date): string {
+export function formatEthiopianDateTime(
+  isoUtc: string | Date,
+  locale: AppLocale = 'en',
+): string {
   const parts = getAddisAbabaParts(isoUtc);
-  if (!parts) return 'Invalid date';
-  return `${formatEthiopianDate(isoUtc)} · ${formatEthiopianTime(isoUtc, false)}`;
+  if (!parts) return locale === 'am' ? 'ልክ ያልሆነ ቀን' : 'Invalid date';
+  return `${formatEthiopianDate(isoUtc, locale)} · ${formatEthiopianTime(isoUtc, false, locale)}`;
 }
 
-export function getEthiopianGreeting(now: Date = new Date()): string {
+export function getEthiopianGreeting(
+  now: Date = new Date(),
+  locale: AppLocale = 'en',
+): string {
   const parts = getAddisAbabaParts(now);
+  if (locale === 'am') {
+    if (!parts) return 'ሰላም፣';
+    if (parts.hour >= 5 && parts.hour < 12) return 'እንደምን አደሩ፣';
+    if (parts.hour >= 12 && parts.hour < 17) return 'እንደምን ዋሉ፣';
+    if (parts.hour >= 17 && parts.hour < 21) return 'እንደምን አመሹ፣';
+    return 'ሰላም፣';
+  }
   if (!parts) return 'Hello,';
   if (parts.hour >= 5 && parts.hour < 12) return 'Good morning,';
   if (parts.hour >= 12 && parts.hour < 17) return 'Good afternoon,';
@@ -425,23 +497,38 @@ export function getEthiopianGreeting(now: Date = new Date()): string {
 /**
  * Formats an ISO UTC timestamp string into Ethiopian Calendar & Ethiopian Time (UTC+3).
  */
-export function formatAddisAbabaDateTime(isoUtc: string | Date): string {
-  return formatEthiopianDateTime(isoUtc);
+export function formatAddisAbabaDateTime(
+  isoUtc: string | Date,
+  locale: AppLocale = 'en',
+): string {
+  return formatEthiopianDateTime(isoUtc, locale);
 }
 
-export function formatAddisAbabaTime(isoUtc: string | Date): string {
-  return formatEthiopianTime(isoUtc, true);
+export function formatAddisAbabaTime(
+  isoUtc: string | Date,
+  locale: AppLocale = 'en',
+): string {
+  return formatEthiopianTime(isoUtc, true, locale);
 }
 
-export function formatDuration(startedAtIso: string, finishedAtIso?: string | null, nowMs = Date.now()): string {
+export function formatDuration(
+  startedAtIso: string,
+  finishedAtIso?: string | null,
+  nowMs = Date.now(),
+  locale: AppLocale = 'en',
+): string {
   const startMs = Date.parse(startedAtIso);
   const endMs = finishedAtIso ? Date.parse(finishedAtIso) : nowMs;
   if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs < startMs) {
-    return '0m';
+    return locale === 'am' ? '0ደ' : '0m';
   }
   const totalMinutes = Math.floor((endMs - startMs) / 60000);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
+  if (locale === 'am') {
+    if (hours === 0) return `${minutes}ደ`;
+    return `${hours}ሰ ${minutes}ደ`;
+  }
   if (hours === 0) return `${minutes}m`;
   return `${hours}h ${minutes}m`;
 }

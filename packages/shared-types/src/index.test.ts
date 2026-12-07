@@ -13,7 +13,7 @@ test('createHealthPayload returns UTC ISO timestamp and Addis Ababa display time
   const payload = createHealthPayload(APP_NAME, fixedDate);
 
   assert.equal(payload.status, 'ok');
-  assert.equal(payload.service, 'Lemikura Site Tracker');
+  assert.equal(payload.service, 'Lemikura Site');
   assert.equal(payload.timezone, DISPLAY_TIMEZONE);
   assert.equal(payload.timestampUtc, '2026-12-02T12:00:00.000Z');
 });

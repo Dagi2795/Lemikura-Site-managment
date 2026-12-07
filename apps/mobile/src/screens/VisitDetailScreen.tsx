@@ -83,6 +83,14 @@ export function VisitDetailScreen({
 
         <Card style={{ gap: 2 }}>
           <Text style={styles.sectionTitle}>Location &amp; Inspection Timeline</Text>
+          {visit.projectName && visit.projectStepNumber ? (
+            <InfoRow
+              label="Project Step"
+              value={`${visit.projectName} · Step ${visit.projectStepNumber}`}
+              icon="account-tree"
+              valueColor={colors.secondary}
+            />
+          ) : null}
           <InfoRow label="Permit Number" value={visit.permitNumber} icon="confirmation-number" mono />
           <InfoRow label="Address" value={visit.siteAddress} icon="place" />
           <InfoRow
@@ -93,13 +101,13 @@ export function VisitDetailScreen({
           <InfoRow label="Purpose" value={visit.purpose} icon="assignment" />
           <InfoRow
             label="Started (Eth. Time)"
-            value={formatAddisAbabaDateTime(visit.startedAt)}
+            value={formatAddisAbabaDateTime(visit.startedAt, 'am')}
             icon="login"
             mono
           />
           <InfoRow
             label="Finished (Eth. Time)"
-            value={visit.finishedAt ? formatAddisAbabaDateTime(visit.finishedAt) : 'Not finished'}
+            value={visit.finishedAt ? formatAddisAbabaDateTime(visit.finishedAt, 'am') : 'Not finished'}
             icon="logout"
             mono
           />
@@ -136,7 +144,7 @@ export function VisitDetailScreen({
             variant="warning"
             icon="gavel"
             title={`Force-Closed by ${visit.forceClosedByName ?? 'Admin'}`}
-            message={`${visit.forceCloseReason} (${visit.forceClosedAt ? formatAddisAbabaDateTime(visit.forceClosedAt) : ''})`}
+            message={`${visit.forceCloseReason} (${visit.forceClosedAt ? formatAddisAbabaDateTime(visit.forceClosedAt, 'am') : ''})`}
           />
         ) : null}
 
@@ -155,7 +163,7 @@ export function VisitDetailScreen({
             icon="edit-calendar"
             title={`Timestamps Corrected by ${visit.correctedByName ?? 'Admin'}`}
             message={`Reason: ${visit.correctionReason}. Original start: ${
-              visit.originalStartedAt ? formatAddisAbabaDateTime(visit.originalStartedAt) : 'N/A'
+              visit.originalStartedAt ? formatAddisAbabaDateTime(visit.originalStartedAt, 'am') : 'N/A'
             }`}
           />
         ) : null}

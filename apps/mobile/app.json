@@ -1,23 +1,39 @@
 {
   "expo": {
-    "name": "Lemikura Site Tracker",
-    "slug": "lemikura-site-tracker",
+    "name": "Lemikura Site",
+    "slug": "lemikura-site-managment",
     "version": "0.1.0",
     "orientation": "default",
+    "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F8FAFC"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "et.gov.lemikurasitetracker.mobile"
     },
     "android": {
       "package": "et.gov.lemikurasitetracker.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#157EFB"
+      },
+      "softwareKeyboardLayoutMode": "resize",
       "blockedPermissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_BACKGROUND_LOCATION"
       ]
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "c1ca4875-69ad-436c-b010-5f02e5e37e72"
+      }
+    },
+    "owner": "dagi27s-team"
   }
 }
-

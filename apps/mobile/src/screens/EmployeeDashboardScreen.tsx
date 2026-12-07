@@ -11,7 +11,6 @@ import {
   getEthiopianGreeting,
 } from '@repo/validation';
 import {
-  Avatar,
   Badge,
   Button,
   Card,
@@ -22,6 +21,7 @@ import {
   SectionHeader,
   StateNotice,
   VisitStatusBadge,
+  WelcomeBanner,
 } from '../components/ui';
 import { apiClient } from '../lib/api';
 import { hasPermission, useAuthStore } from '../store/authStore';
@@ -47,25 +47,18 @@ export function EmployeeDashboardScreen({
   const completedCount = visits.filter((v) => v.status === 'completed').length;
   const recentVisits = visits.filter((v) => v.id !== activeVisit?.id).slice(0, 6);
   const primaryRole = user?.roles[0]?.name ?? 'Employee';
-  const greeting = getEthiopianGreeting().replace(/,$/, '');
-  const todayEc = formatEthiopianDate(new Date());
+  const greeting = getEthiopianGreeting(new Date(), 'en').replace(/,$/, '');
+  const todayEc = formatEthiopianDate(new Date(), 'am');
 
   return (
     <View style={styles.root}>
-      <SafeTopHeader>
-        <View style={styles.headerLeft}>
-          <Avatar name={user?.fullName ?? 'LK'} size="md" variant="primary" />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.greeting} numberOfLines={1}>
-              {greeting} · {todayEc}
-            </Text>
-            <Text style={[styles.userName, { fontSize: scaleSize(17) }]} numberOfLines={1}>
-              {user?.fullName}
-            </Text>
-          </View>
-        </View>
-        <Badge label={primaryRole} variant="primary" />
-      </SafeTopHeader>
+      <SafeTopHeader
+        title="Field Workspace"
+        subtitle={`${DEFAULT_SUB_CITY} Sub-city`}
+        icon="engineering"
+        tone="accent"
+        rightElement={<Badge label={primaryRole} variant="primary" />}
+      />
 
       <ResponsiveScrollBody
         refreshControl={
@@ -75,6 +68,14 @@ export function EmployeeDashboardScreen({
           />
         }
       >
+        <WelcomeBanner
+          greeting={greeting}
+          fullName={user?.fullName ?? 'Field Staff'}
+          subtitle="Addis Ababa Construction Permit Authority · Field Tracking"
+          dateLabel={todayEc}
+          highlightText={activeVisit ? 'On Site Now' : 'Ready for Visit'}
+        />
+
         {myVisitsQuery.isLoading ? (
           <StateNotice kind="loading" message="Loading your site visit status..." />
         ) : myVisitsQuery.isError ? (
@@ -109,7 +110,7 @@ export function EmployeeDashboardScreen({
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text style={styles.activeMetaLabel}>Started (Eth.)</Text>
                     <Text style={styles.activeMetaValue}>
-                      {formatAddisAbabaTime(activeVisit.startedAt)}
+                      {formatAddisAbabaTime(activeVisit.startedAt, 'am')}
                     </Text>
                   </View>
                 </View>
@@ -240,7 +241,7 @@ export function EmployeeDashboardScreen({
                         <View style={styles.rowBetween}>
                           <Text style={styles.cardSub} numberOfLines={1}>
                             {visit.subCity}, Woreda {visit.woreda} ·{' '}
-                            {formatAddisAbabaDateTime(visit.startedAt)}
+                            {formatAddisAbabaDateTime(visit.startedAt, 'am')}
                           </Text>
                           <Text style={styles.durationText}>
                             {formatDuration(visit.startedAt, visit.finishedAt)}
@@ -261,9 +262,6 @@ export function EmployeeDashboardScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 },
-  greeting: { fontSize: 12, color: colors.onSurfaceVariant },
-  userName: { fontWeight: '700', color: colors.onSurface },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   rowGap: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   rowGapCompact: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },

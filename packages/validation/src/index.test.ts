@@ -68,4 +68,15 @@ test('formatAddisAbabaDateTime renders UTC timestamp in Ethiopian Calendar and E
   assert.equal(getEthiopianGreeting(new Date('2026-12-03T06:00:00.000Z')), 'Good morning,');
   assert.equal(getEthiopianGreeting(new Date('2026-12-03T11:00:00.000Z')), 'Good afternoon,');
   assert.equal(getEthiopianGreeting(new Date('2026-12-03T15:00:00.000Z')), 'Good evening,');
+
+  // Amharic script formatting
+  assert.equal(ec.monthNameAm, 'መስከረም');
+  assert.equal(
+    formatAddisAbabaDateTime('2026-12-03T11:30:00.000Z', 'am'),
+    'ኅዳር 24, 2019 ዓ.ም. · 8:30 ከሰዓት',
+  );
+  assert.equal(formatEthiopianTime('2026-12-03T04:05:00.000Z', false, 'am'), '1:05 ጠዋት');
+  assert.equal(getEthiopianGreeting(new Date('2026-12-03T06:00:00.000Z'), 'am'), 'እንደምን አደሩ፣');
+  assert.equal(getEthiopianGreeting(new Date('2026-12-03T11:00:00.000Z'), 'am'), 'እንደምን ዋሉ፣');
+  assert.equal(getEthiopianGreeting(new Date('2026-12-03T15:00:00.000Z'), 'am'), 'እንደምን አመሹ፣');
 });

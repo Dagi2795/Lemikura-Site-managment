@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_SUB_CITY } from '@repo/shared-types';
@@ -17,23 +18,24 @@ import {
   TextField,
 } from '../components/ui';
 import { apiClient } from '../lib/api';
+import type { RootStackParamList } from '../navigation/types';
 import { useResponsiveLayout } from '../theme/responsive';
 import { colors, radii, spacing } from '../theme/tokens';
 
 export function StartSiteVisitScreen({
+  route,
   navigation,
-}: {
-  navigation: { replace: (route: string, params?: Record<string, unknown>) => void; goBack: () => void };
-}) {
+}: NativeStackScreenProps<RootStackParamList, 'StartSiteVisit'>) {
+  const prefill = route.params;
   const queryClient = useQueryClient();
   const { isCompact } = useResponsiveLayout();
 
-  const [permitNumber, setPermitNumber] = useState('');
-  const [siteName, setSiteName] = useState('');
-  const [siteAddress, setSiteAddress] = useState('');
+  const [permitNumber, setPermitNumber] = useState(prefill?.permitNumber ?? '');
+  const [siteName, setSiteName] = useState(prefill?.projectName ?? '');
+  const [siteAddress, setSiteAddress] = useState(prefill?.siteAddress ?? '');
   const subCity = DEFAULT_SUB_CITY;
-  const [woreda, setWoreda] = useState('');
-  const [purpose, setPurpose] = useState('');
+  const [woreda, setWoreda] = useState(prefill?.woreda ?? '');
+  const [purpose, setPurpose] = useState(prefill?.purpose ?? '');
   const [notes, setNotes] = useState('');
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
@@ -51,6 +53,7 @@ export function StartSiteVisitScreen({
       woreda,
       purpose,
       notes,
+      projectStepId: prefill?.projectStepId,
     });
     if (!parsed.success) {
       const flat = parsed.error.flatten().fieldErrors;
@@ -78,10 +81,14 @@ export function StartSiteVisitScreen({
         woreda,
         purpose,
         notes,
+        projectStepId: prefill?.projectStepId,
       });
       const created = await apiClient.visits.start(parsed);
       setConfirmVisible(false);
-      await queryClient.invalidateQueries({ queryKey: ['visits'] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['visits'] }),
+        queryClient.invalidateQueries({ queryKey: ['projects'] }),
+      ]);
       navigation.replace('ActiveVisit', { visitId: created.id });
     } catch (error) {
       setConfirmVisible(false);
@@ -98,19 +105,29 @@ export function StartSiteVisitScreen({
   return (
     <KeyboardAvoidingView
       style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={80}
     >
       <ResponsiveScrollBody form keyboardShouldPersistTaps="handled">
-        <Card tone="primary" style={styles.heroCard}>
-          <IconBox icon="add-location-alt" tone="primary" size="md" />
-          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-            <Text style={styles.heroTitle}>{subCity} Field Inspection</Text>
-            <Text style={styles.heroSub}>
-              Enter site &amp; building permit details manually. GPS tracking is disabled.
-            </Text>
-          </View>
-          <Badge label="Manual" variant="primary" />
-        </Card>
+        {prefill?.projectStepId ? (
+          <NoticeBanner
+            variant="info"
+            icon="account-tree"
+            title={`Linked Project Step: ${prefill.projectName ?? 'Project'}`}
+            message="Project details are pre-filled. Finishing this visit automatically updates project completion progress."
+          />
+        ) : (
+          <Card tone="primary" style={styles.heroCard}>
+            <IconBox icon="add-location-alt" tone="primary" size="md" />
+            <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+              <Text style={styles.heroTitle}>{subCity} Field Inspection</Text>
+              <Text style={styles.heroSub}>
+                Enter site &amp; building permit details manually. GPS tracking is disabled.
+              </Text>
+            </View>
+            <Badge label="Manual" variant="primary" />
+          </Card>
+        )}
 
         <Card style={{ gap: spacing.md }}>
           <Text style={styles.sectionTitle}>Permit &amp; Site Identity</Text>

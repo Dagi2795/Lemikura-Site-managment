@@ -10,6 +10,9 @@ import type {
   PaginatedResponse,
   PermissionDto,
   PermissionKey,
+  ProjectDetailDto,
+  ProjectFilterParams,
+  ProjectSummaryDto,
   ResetPasswordResponse,
   RoleDetailDto,
   SiteVisitReportDto,
@@ -17,7 +20,7 @@ import type {
   VisitFilterParams,
 } from '@repo/shared-types';
 
-export type { AuditFilterParams, VisitFilterParams };
+export type { AuditFilterParams, ProjectFilterParams, VisitFilterParams };
 
 export class ApiClientError extends Error {
   readonly statusCode: number;
@@ -288,6 +291,7 @@ export function createApiClient(config: ApiClientConfig) {
         woreda: string;
         purpose: string;
         notes?: string;
+        projectStepId?: string;
       }) {
         return request<SiteVisitReportDto>('/api/v1/visits/start', {
           method: 'POST',
@@ -325,6 +329,27 @@ export function createApiClient(config: ApiClientConfig) {
     auditLogs: {
       list(params: AuditFilterParams = {}) {
         return request<PaginatedResponse<AuditLogDto>>(`/api/v1/audit-logs${toQueryString({ ...params })}`);
+      },
+    },
+    projects: {
+      list(params: ProjectFilterParams = {}) {
+        return request<PaginatedResponse<ProjectSummaryDto>>(`/api/v1/projects${toQueryString({ ...params })}`);
+      },
+      get(id: string) {
+        return request<ProjectDetailDto>(`/api/v1/projects/${id}`);
+      },
+      create(body: {
+        name: string;
+        permitNumber: string;
+        siteAddress: string;
+        subCity: string;
+        woreda: string;
+        totalSteps: number;
+      }) {
+        return request<ProjectDetailDto>('/api/v1/projects', {
+          method: 'POST',
+          body: JSON.stringify(body),
+        });
       },
     },
   };

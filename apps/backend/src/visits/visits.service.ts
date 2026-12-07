@@ -18,15 +18,7 @@ import {
 import { AuditService } from '../audit/audit.service';
 import type { AuthenticatedRequestUser } from '../common/decorators/auth.decorators';
 import { PrismaService } from '../prisma/prisma.service';
-
-const visitInclude = {
-  employee: { select: { id: true, fullName: true, phoneE164: true } },
-  cancelledBy: { select: { id: true, fullName: true } },
-  forceClosedBy: { select: { id: true, fullName: true } },
-  correctedBy: { select: { id: true, fullName: true } },
-} satisfies Prisma.SiteVisitReportInclude;
-
-type VisitWithRelations = Prisma.SiteVisitReportGetPayload<{ include: typeof visitInclude }>;
+import { mapVisitToDto, visitInclude, type VisitWithRelations } from './visit-dto.mapper';
 
 @Injectable()
 export class VisitsService {
@@ -44,6 +36,7 @@ export class VisitsService {
       woreda: string;
       purpose: string;
       notes?: string;
+      projectStepId?: string;
     },
     actor: AuthenticatedRequestUser,
   ): Promise<SiteVisitReportDto> {
@@ -52,6 +45,28 @@ export class VisitsService {
     if (subCity !== DEFAULT_SUB_CITY) {
       throw new BadRequestException(`Only ${DEFAULT_SUB_CITY} sub-city is allowed.`);
     }
+
+    if (input.projectStepId) {
+      const step = await this.prisma.projectStep.findUnique({
+        where: { id: input.projectStepId },
+        include: {
+          visits: {
+            where: { status: { in: ['in_progress', 'completed'] } },
+            select: { id: true, status: true },
+          },
+        },
+      });
+      if (!step) {
+        throw new NotFoundException('Project step not found.');
+      }
+      if (step.visits.length > 0) {
+        throw new ConflictException({
+          code: 'PROJECT_STEP_ALREADY_VISITED',
+          message: 'This project step already has an active or completed visit.',
+        });
+      }
+    }
+
     try {
       const created = await this.prisma.$transaction(async (tx) => {
         return tx.siteVisitReport.create({
@@ -64,6 +79,7 @@ export class VisitsService {
             woreda: input.woreda.trim(),
             purpose: input.purpose.trim(),
             notes: input.notes?.trim() || null,
+            projectStepId: input.projectStepId ?? null,
             status: 'in_progress',
             startedAt,
           },
@@ -542,35 +558,6 @@ export class VisitsService {
   }
 
   private toDto(row: VisitWithRelations): SiteVisitReportDto {
-    return {
-      id: row.id,
-      employeeId: row.employeeId,
-      employeeName: row.employee.fullName,
-      employeePhoneE164: row.employee.phoneE164,
-      permitNumber: row.permitNumber,
-      siteName: row.siteName,
-      siteAddress: row.siteAddress,
-      subCity: row.subCity,
-      woreda: row.woreda,
-      purpose: row.purpose,
-      notes: row.notes,
-      completionNotes: row.completionNotes,
-      status: row.status,
-      startedAt: row.startedAt.toISOString(),
-      finishedAt: row.finishedAt?.toISOString() ?? null,
-      cancelledAt: row.cancelledAt?.toISOString() ?? null,
-      cancelReason: row.cancelReason,
-      cancelledByName: row.cancelledBy?.fullName ?? null,
-      forceClosedAt: row.forceClosedAt?.toISOString() ?? null,
-      forceCloseReason: row.forceCloseReason,
-      forceClosedByName: row.forceClosedBy?.fullName ?? null,
-      correctedAt: row.correctedAt?.toISOString() ?? null,
-      correctionReason: row.correctionReason,
-      correctedByName: row.correctedBy?.fullName ?? null,
-      originalStartedAt: row.originalStartedAt?.toISOString() ?? null,
-      originalFinishedAt: row.originalFinishedAt?.toISOString() ?? null,
-      createdAt: row.createdAt.toISOString(),
-      updatedAt: row.updatedAt.toISOString(),
-    };
+    return mapVisitToDto(row);
   }
 }

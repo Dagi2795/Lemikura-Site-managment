@@ -9,6 +9,7 @@ import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { PermissionsGuard } from './common/guards/permissions.guard';
 import { ExportsModule } from './exports/exports.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { ProjectsModule } from './projects/projects.module';
 import { RolesModule } from './roles/roles.module';
 import { UsersModule } from './users/users.module';
 import { VisitsModule } from './visits/visits.module';
@@ -31,6 +32,7 @@ import { VisitsModule } from './visits/visits.module';
     RolesModule,
     VisitsModule,
     ExportsModule,
+    ProjectsModule,
   ],
   controllers: [AppController],
   providers: [

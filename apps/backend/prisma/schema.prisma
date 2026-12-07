@@ -39,6 +39,7 @@ model User {
   forceClosedVisits  SiteVisitReport[] @relation("ForceClosedByUser")
   correctedVisits    SiteVisitReport[] @relation("CorrectedByUser")
   auditLogs          AuditLog[]        @relation("AuditActor")
+  createdProjects    Project[]         @relation("ProjectCreator")
 
   @@index([active])
 }
@@ -130,18 +131,53 @@ model SiteVisitReport {
   correctedById      String?
   originalStartedAt  DateTime?   @db.Timestamptz(3)
   originalFinishedAt DateTime?   @db.Timestamptz(3)
+  projectStepId      String?
   createdAt          DateTime    @default(now()) @db.Timestamptz(3)
   updatedAt          DateTime    @updatedAt @db.Timestamptz(3)
 
-  employee      User  @relation("EmployeeVisits", fields: [employeeId], references: [id], onDelete: Restrict)
-  cancelledBy   User? @relation("CancelledByUser", fields: [cancelledById], references: [id], onDelete: SetNull)
-  forceClosedBy User? @relation("ForceClosedByUser", fields: [forceClosedById], references: [id], onDelete: SetNull)
-  correctedBy   User? @relation("CorrectedByUser", fields: [correctedById], references: [id], onDelete: SetNull)
+  employee      User         @relation("EmployeeVisits", fields: [employeeId], references: [id], onDelete: Restrict)
+  cancelledBy   User?        @relation("CancelledByUser", fields: [cancelledById], references: [id], onDelete: SetNull)
+  forceClosedBy User?        @relation("ForceClosedByUser", fields: [forceClosedById], references: [id], onDelete: SetNull)
+  correctedBy   User?        @relation("CorrectedByUser", fields: [correctedById], references: [id], onDelete: SetNull)
+  projectStep   ProjectStep? @relation(fields: [projectStepId], references: [id], onDelete: SetNull)
 
   @@index([employeeId, startedAt])
   @@index([status])
   @@index([permitNumber])
   @@index([subCity, woreda])
+  @@index([projectStepId])
+}
+
+model Project {
+  id           String   @id @default(cuid())
+  name         String
+  permitNumber String
+  siteAddress  String
+  subCity      String
+  woreda       String
+  totalSteps   Int
+  createdById  String
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  createdBy User          @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  steps     ProjectStep[]
+
+  @@index([permitNumber])
+  @@index([createdById])
+}
+
+model ProjectStep {
+  id         String @id @default(cuid())
+  projectId  String
+  stepNumber Int
+  title      String
+
+  project Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  visits  SiteVisitReport[]
+
+  @@unique([projectId, stepNumber])
+  @@index([projectId])
 }
 
 model AuditLog {

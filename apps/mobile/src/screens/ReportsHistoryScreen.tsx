@@ -234,7 +234,7 @@ export function ReportsHistoryScreen({
                       <View style={[styles.metaItem, { flex: 1, minWidth: 0 }]}>
                         <MaterialIcons name="calendar-today" size={13} color={colors.onSurfaceVariant} />
                         <Text style={[styles.metaText, { flexShrink: 1 }]} numberOfLines={1}>
-                          {formatAddisAbabaDateTime(visit.startedAt)} ·{' '}
+                          {formatAddisAbabaDateTime(visit.startedAt, 'am')} ·{' '}
                           {formatDuration(visit.startedAt, visit.finishedAt)}
                         </Text>
                       </View>

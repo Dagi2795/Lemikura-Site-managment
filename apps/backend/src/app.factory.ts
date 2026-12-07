@@ -19,7 +19,7 @@ export async function createConfiguredApp(): Promise<INestApplication> {
 
   if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_SWAGGER === 'true') {
     const swaggerConfig = new DocumentBuilder()
-      .setTitle('Lemikura Site Tracker API')
+      .setTitle('Lemikura Site API')
       .setDescription('Site Visit Tracking & Access Management System REST API')
       .setVersion('1.0.0')
       .addBearerAuth()

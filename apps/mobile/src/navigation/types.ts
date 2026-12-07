@@ -4,7 +4,17 @@ export type RootStackParamList = {
   RootTabs: undefined;
   EmployeeFieldHome: undefined;
   MyVisits: undefined;
-  StartSiteVisit: undefined;
+  ProjectDetail: { projectId: string };
+  StartSiteVisit:
+    | {
+        projectStepId?: string;
+        projectName?: string;
+        permitNumber?: string;
+        siteAddress?: string;
+        woreda?: string;
+        purpose?: string;
+      }
+    | undefined;
   ActiveVisit: { visitId: string };
   VisitDetail: { visitId: string };
   UsersList: undefined;
