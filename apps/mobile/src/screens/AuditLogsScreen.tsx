@@ -9,7 +9,6 @@ import {
   Chip,
   IconBox,
   PagerBar,
-  ResponsiveContainer,
   ResponsiveGrid,
   ResponsiveScrollBody,
   SearchBar,
@@ -21,7 +20,8 @@ import { useResponsiveLayout } from '../theme/responsive';
 import { colors, radii, spacing } from '../theme/tokens';
 
 export function AuditLogsScreen() {
-  const { twoColWhenTablet, sectionGap } = useResponsiveLayout();
+  const { twoColWhenTablet } = useResponsiveLayout();
+  const tabletCardFlex = twoColWhenTablet > 1 ? { flex: 1 } : undefined;
   const [search, setSearch] = useState('');
   const [outcome, setOutcome] = useState<'SUCCESS' | 'FAILURE' | undefined>(undefined);
   const [page, setPage] = useState(1);
@@ -42,51 +42,50 @@ export function AuditLogsScreen() {
 
   return (
     <View style={styles.root}>
-      <ResponsiveContainer style={{ paddingTop: sectionGap, gap: spacing.sm }}>
-        <SearchBar
-          value={search}
-          onChangeText={(v) => {
-            setSearch(v);
-            setPage(1);
-          }}
-          placeholder="Search action, actor, target, or reason..."
-        />
-        <View style={styles.chips}>
-          <Chip
-            label="All Outcomes"
-            icon="list-alt"
-            selected={!outcome}
-            onPress={() => {
-              setOutcome(undefined);
-              setPage(1);
-            }}
-          />
-          <Chip
-            label="Success"
-            icon="check-circle-outline"
-            selected={outcome === 'SUCCESS'}
-            onPress={() => {
-              setOutcome('SUCCESS');
-              setPage(1);
-            }}
-          />
-          <Chip
-            label="Failure"
-            icon="error-outline"
-            selected={outcome === 'FAILURE'}
-            onPress={() => {
-              setOutcome('FAILURE');
-              setPage(1);
-            }}
-          />
-        </View>
-      </ResponsiveContainer>
-
       <ResponsiveScrollBody
         refreshControl={
           <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
         }
       >
+        <View style={{ gap: spacing.sm }}>
+          <SearchBar
+            value={search}
+            onChangeText={(v) => {
+              setSearch(v);
+              setPage(1);
+            }}
+            placeholder="Search action, actor, target, or reason..."
+          />
+          <View style={styles.chips}>
+            <Chip
+              label="All Outcomes"
+              icon="list-alt"
+              selected={!outcome}
+              onPress={() => {
+                setOutcome(undefined);
+                setPage(1);
+              }}
+            />
+            <Chip
+              label="Success"
+              icon="check-circle-outline"
+              selected={outcome === 'SUCCESS'}
+              onPress={() => {
+                setOutcome('SUCCESS');
+                setPage(1);
+              }}
+            />
+            <Chip
+              label="Failure"
+              icon="error-outline"
+              selected={outcome === 'FAILURE'}
+              onPress={() => {
+                setOutcome('FAILURE');
+                setPage(1);
+              }}
+            />
+          </View>
+        </View>
         {!query.isLoading && !query.isError ? (
           <SectionHeader title="Security & Admin Events" count={query.data?.total ?? 0} />
         ) : null}
@@ -103,7 +102,7 @@ export function AuditLogsScreen() {
               {items.map((log) => {
                 const isSuccess = log.outcome === 'SUCCESS';
                 return (
-                  <Card key={log.id} style={{ flex: 1, gap: spacing.xs }}>
+                  <Card key={log.id} style={[tabletCardFlex, { gap: spacing.xs }]}>
                     <View style={styles.rowBetween}>
                       <View style={styles.titleRow}>
                         <IconBox

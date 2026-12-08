@@ -347,3 +347,29 @@ test('VisitsService softDelete blocks in-progress visits and restore clears dele
   assert.equal(restored.deletedAt, null);
   assert.equal(restored.deleteReason, null);
 });
+
+test('VisitsService permanentDelete removes soft-deleted visit report forever', async () => {
+  let permanentlyRemoved = false;
+  const prismaMock = {
+    siteVisitReport: {
+      findUnique: async () => ({
+        id: 'visit-trash',
+        ticketNumber: 'LK-TKT-000044',
+        permitNumber: 'AA-LK-2026-009',
+        deletedAt: new Date('2026-12-08T12:00:00.000Z'),
+      }),
+      delete: async () => {
+        permanentlyRemoved = true;
+        return { id: 'visit-trash' };
+      },
+    },
+  };
+
+  const service = new VisitsService(prismaMock as never, { record: async () => undefined } as never);
+  const res = await service.permanentDelete(
+    'visit-trash',
+    makeActor([PERMISSION_KEYS.VISITS_PERMANENT_DELETE]),
+  );
+  assert.equal(res.deleted, true);
+  assert.equal(permanentlyRemoved, true);
+});

@@ -33,29 +33,41 @@ export class ProjectsController {
   constructor(private readonly projectsService: ProjectsService) {}
 
   @Get()
-  @RequirePermissions(PERMISSION_KEYS.PROJECTS_READ)
+  @RequirePermissions()
   list(
     @Query(new ZodValidationPipe(projectFilterSchema))
     query: ReturnType<typeof projectFilterSchema.parse>,
     @CurrentUser() actor: AuthenticatedRequestUser,
   ) {
-    if (
-      query.deletedOnly &&
-      !actor.permissions.includes(PERMISSION_KEYS.PROJECTS_RESTORE) &&
-      !actor.permissions.includes(PERMISSION_KEYS.PROJECTS_DELETE)
-    ) {
-      throw new ForbiddenException('You do not have permission to view deleted projects.');
+    if (query.deletedOnly) {
+      const canSeeTrash =
+        actor.permissions.includes(PERMISSION_KEYS.PROJECTS_RESTORE) ||
+        actor.permissions.includes(PERMISSION_KEYS.PROJECTS_DELETE) ||
+        actor.permissions.includes(PERMISSION_KEYS.PROJECTS_PERMANENT_DELETE);
+      if (!canSeeTrash) {
+        throw new ForbiddenException('You do not have permission to view deleted projects.');
+      }
+    } else if (!actor.permissions.includes(PERMISSION_KEYS.PROJECTS_READ)) {
+      throw new ForbiddenException('You do not have permission to view projects.');
     }
     return this.projectsService.list(query, actor);
   }
 
   @Get('trash/steps')
-  @RequirePermissions(PERMISSION_KEYS.PROJECTS_RESTORE)
+  @RequirePermissions()
   listDeletedSteps(
     @Query(new ZodValidationPipe(projectFilterSchema))
     query: ReturnType<typeof projectFilterSchema.parse>,
+    @CurrentUser() actor: AuthenticatedRequestUser,
   ) {
-    return this.projectsService.listDeletedSteps(query);
+    const canSeeTrash =
+      actor.permissions.includes(PERMISSION_KEYS.PROJECTS_RESTORE) ||
+      actor.permissions.includes(PERMISSION_KEYS.PROJECTS_DELETE) ||
+      actor.permissions.includes(PERMISSION_KEYS.PROJECTS_PERMANENT_DELETE);
+    if (!canSeeTrash) {
+      throw new ForbiddenException('You do not have permission to view deleted steps.');
+    }
+    return this.projectsService.listDeletedSteps(query, actor);
   }
 
   @Get(':id')
@@ -102,6 +114,12 @@ export class ProjectsController {
     return this.projectsService.restore(id, actor);
   }
 
+  @Delete(':id/permanent')
+  @RequirePermissions(PERMISSION_KEYS.PROJECTS_PERMANENT_DELETE)
+  permanentDelete(@Param('id') id: string, @CurrentUser() actor: AuthenticatedRequestUser) {
+    return this.projectsService.permanentDelete(id, actor);
+  }
+
   @Patch(':id/steps/:stepId')
   @RequirePermissions(PERMISSION_KEYS.PROJECTS_UPDATE_STEP)
   renameStep(
@@ -134,5 +152,15 @@ export class ProjectsController {
     @CurrentUser() actor: AuthenticatedRequestUser,
   ) {
     return this.projectsService.restoreStep(id, stepId, actor);
+  }
+
+  @Delete(':id/steps/:stepId/permanent')
+  @RequirePermissions(PERMISSION_KEYS.PROJECTS_PERMANENT_DELETE)
+  permanentDeleteStep(
+    @Param('id') id: string,
+    @Param('stepId') stepId: string,
+    @CurrentUser() actor: AuthenticatedRequestUser,
+  ) {
+    return this.projectsService.permanentDeleteStep(id, stepId, actor);
   }
 }

@@ -24,12 +24,16 @@ export const PERMISSION_KEYS = {
   USERS_DEACTIVATE: 'users.deactivate',
   USERS_RESET_PASSWORD: 'users.reset_password',
   USERS_ASSIGN_ROLES: 'users.assign_roles',
+  USERS_DELETE: 'users.delete',
+  USERS_RESTORE: 'users.restore',
+  USERS_PERMANENT_DELETE: 'users.permanent_delete',
 
   ROLES_READ: 'roles.read',
   ROLES_CREATE: 'roles.create',
   ROLES_UPDATE: 'roles.update',
   ROLES_DISABLE: 'roles.disable',
   ROLES_MANAGE_PERMISSIONS: 'roles.manage_permissions',
+  ROLES_DELETE: 'roles.delete',
 
   PERMISSIONS_READ: 'permissions.read',
 
@@ -44,16 +48,19 @@ export const PERMISSION_KEYS = {
   VISITS_CORRECT_TIME: 'visits.correct_time',
   VISITS_DELETE: 'visits.delete',
   VISITS_RESTORE: 'visits.restore',
+  VISITS_PERMANENT_DELETE: 'visits.permanent_delete',
 
   AUDIT_READ: 'audit.read',
   EXPORTS_CREATE: 'exports.create',
 
   PROJECTS_READ: 'projects.read',
+  PROJECTS_READ_ALL: 'projects.read_all',
   PROJECTS_CREATE: 'projects.create',
   PROJECTS_UPDATE: 'projects.update',
   PROJECTS_UPDATE_STEP: 'projects.update_step',
   PROJECTS_DELETE: 'projects.delete',
   PROJECTS_RESTORE: 'projects.restore',
+  PROJECTS_PERMANENT_DELETE: 'projects.permanent_delete',
 } as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[keyof typeof PERMISSION_KEYS];
@@ -112,6 +119,21 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     protectedForSuperAdmin: true,
   },
   {
+    code: PERMISSION_KEYS.USERS_DELETE,
+    category: 'Users',
+    description: 'Soft-delete users (move to Trash without deleting their visits or projects)',
+  },
+  {
+    code: PERMISSION_KEYS.USERS_RESTORE,
+    category: 'Users',
+    description: 'View Trash and restore soft-deleted users',
+  },
+  {
+    code: PERMISSION_KEYS.USERS_PERMANENT_DELETE,
+    category: 'Users',
+    description: 'Permanently delete users from Trash',
+  },
+  {
     code: PERMISSION_KEYS.ROLES_READ,
     category: 'Roles',
     description: 'View system and custom roles',
@@ -140,6 +162,11 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     category: 'Roles',
     description: 'Toggle catalog permissions on roles',
     protectedForSuperAdmin: true,
+  },
+  {
+    code: PERMISSION_KEYS.ROLES_DELETE,
+    category: 'Roles',
+    description: 'Permanently delete custom non-system roles',
   },
   {
     code: PERMISSION_KEYS.PERMISSIONS_READ,
@@ -203,6 +230,11 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     description: 'View Trash and restore soft-deleted site visit reports',
   },
   {
+    code: PERMISSION_KEYS.VISITS_PERMANENT_DELETE,
+    category: 'Site Visits (Governance)',
+    description: 'Permanently delete site visit reports from Trash',
+  },
+  {
     code: PERMISSION_KEYS.AUDIT_READ,
     category: 'Audit & Exports',
     description: 'Inspect immutable system audit logs',
@@ -216,7 +248,12 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
   {
     code: PERMISSION_KEYS.PROJECTS_READ,
     category: 'Projects',
-    description: 'View construction projects, inspection steps, and progress',
+    description: 'View own created projects, inspection steps, and progress',
+  },
+  {
+    code: PERMISSION_KEYS.PROJECTS_READ_ALL,
+    category: 'Projects',
+    description: 'View all projects and statuses across all employees (officers & managers)',
   },
   {
     code: PERMISSION_KEYS.PROJECTS_CREATE,
@@ -242,6 +279,11 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     code: PERMISSION_KEYS.PROJECTS_RESTORE,
     category: 'Projects',
     description: 'View Trash and restore soft-deleted projects and steps',
+  },
+  {
+    code: PERMISSION_KEYS.PROJECTS_PERMANENT_DELETE,
+    category: 'Projects',
+    description: 'Permanently delete projects and steps from Trash',
   },
 ] as const;
 
@@ -297,6 +339,9 @@ export interface UserListItemDto {
   active: boolean;
   mustChangePassword: boolean;
   roles: RoleSummary[];
+  deletedAt?: string | null;
+  deletedByName?: string | null;
+  deleteReason?: string | null;
   createdAt: string;
   updatedAt: string;
 }

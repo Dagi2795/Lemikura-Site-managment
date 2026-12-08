@@ -64,16 +64,26 @@ export function LoginScreen() {
     }
   }
 
+  const compactPhoneKeyboard = keyboardVisible && !isTablet;
+
   return (
     <KeyboardAvoidingView
       style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 12}
     >
       <View
         style={[
           styles.topBackdrop,
-          { height: keyboardVisible ? 110 : isLandscape && !isTablet ? 140 : isTablet ? 260 : 220 },
+          {
+            height: compactPhoneKeyboard
+              ? 110
+              : isLandscape && !isTablet
+                ? 140
+                : isTablet
+                  ? 260
+                  : 220,
+          },
         ]}
       />
       <ScrollView
@@ -81,8 +91,9 @@ export function LoginScreen() {
         contentContainerStyle={[
           styles.scrollContent,
           {
-            justifyContent: keyboardVisible ? 'flex-start' : 'center',
-            paddingTop: Math.max(insets.top, 12) + (keyboardVisible ? spacing.sm : spacing.md),
+            justifyContent: compactPhoneKeyboard ? 'flex-start' : 'center',
+            alignItems: 'center',
+            paddingTop: Math.max(insets.top, 12) + (compactPhoneKeyboard ? spacing.sm : spacing.md),
             paddingBottom: Math.max(insets.bottom, 16) + spacing.lg,
             paddingLeft: Math.max(insets.left, horizontalPadding),
             paddingRight: Math.max(insets.right, horizontalPadding),
@@ -90,9 +101,17 @@ export function LoginScreen() {
         ]}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={[styles.container, { maxWidth: isTablet ? 440 : 400, gap: keyboardVisible ? spacing.md : spacing.lg }]}>
+        <View
+          style={[
+            styles.container,
+            {
+              maxWidth: isTablet ? 460 : 400,
+              gap: compactPhoneKeyboard ? spacing.md : spacing.lg,
+            },
+          ]}
+        >
           <View style={styles.brandHeader}>
-            {!keyboardVisible ? (
+            {!compactPhoneKeyboard ? (
               <View style={[styles.brandBadge, cardShadow]}>
                 <Image
                   source={require('../../assets/icon.png')}
@@ -102,8 +121,10 @@ export function LoginScreen() {
               </View>
             ) : null}
             <Badge label={`${DEFAULT_SUB_CITY} Sub-City`} variant="primary" />
-            <Text style={[styles.brandTitle, { fontSize: scaleSize(keyboardVisible ? 20 : 25) }]}>{APP_NAME}</Text>
-            {!keyboardVisible ? (
+            <Text style={[styles.brandTitle, { fontSize: scaleSize(compactPhoneKeyboard ? 20 : 25) }]}>
+              {APP_NAME}
+            </Text>
+            {!compactPhoneKeyboard ? (
               <Text style={styles.brandSubtitle}>
                 Field inspection &amp; permit governance portal
               </Text>

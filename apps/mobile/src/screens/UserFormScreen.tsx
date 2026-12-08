@@ -4,6 +4,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { APP_NAME, PERMISSION_KEYS } from '@repo/shared-types';
+import { formatAddisAbabaDateTime } from '@repo/validation';
 import { createUserSchema, updateUserSchema } from '@repo/validation';
 import { ApiClientError } from '@repo/api-client';
 import {
@@ -36,6 +37,9 @@ export function UserFormScreen({
   const canAssignRoles = hasPermission(actor, PERMISSION_KEYS.USERS_ASSIGN_ROLES);
   const canDeactivate = hasPermission(actor, PERMISSION_KEYS.USERS_DEACTIVATE);
   const canResetPwd = hasPermission(actor, PERMISSION_KEYS.USERS_RESET_PASSWORD);
+  const canDeleteUser = hasPermission(actor, PERMISSION_KEYS.USERS_DELETE);
+  const canRestoreUser = hasPermission(actor, PERMISSION_KEYS.USERS_RESTORE);
+  const canPermanentDeleteUser = hasPermission(actor, PERMISSION_KEYS.USERS_PERMANENT_DELETE);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -43,6 +47,8 @@ export function UserFormScreen({
   const [active, setActive] = useState(true);
   const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([]);
   const [tempPasswordModal, setTempPasswordModal] = useState<string | null>(null);
+  const [deleteModalMode, setDeleteModalMode] = useState<'soft' | 'permanent' | null>(null);
+  const [deleteReason, setDeleteReason] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -127,6 +133,44 @@ export function UserFormScreen({
     }
   }
 
+  async function handleConfirmDeleteOrRestore(action: 'soft' | 'restore' | 'permanent') {
+    if (!userId) return;
+    setErrorMsg(null);
+    setSaving(true);
+    try {
+      if (action === 'soft') {
+        await apiClient.users.softDelete(userId, deleteReason.trim() || undefined);
+        setDeleteModalMode(null);
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['users'] }),
+          queryClient.invalidateQueries({ queryKey: ['visits'] }),
+          queryClient.invalidateQueries({ queryKey: ['auditLogs'] }),
+        ]);
+        navigation.goBack();
+      } else if (action === 'restore') {
+        const restored = await apiClient.users.restore(userId);
+        queryClient.setQueryData(['users', 'detail', userId], restored);
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['users'] }),
+          queryClient.invalidateQueries({ queryKey: ['auditLogs'] }),
+        ]);
+      } else {
+        await apiClient.users.permanentDelete(userId);
+        setDeleteModalMode(null);
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['users'] }),
+          queryClient.invalidateQueries({ queryKey: ['auditLogs'] }),
+        ]);
+        navigation.goBack();
+      }
+    } catch (error) {
+      setDeleteModalMode(null);
+      setErrorMsg(error instanceof ApiClientError ? error.message : 'Action failed.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   if (mode === 'edit' && userQuery.isLoading) {
     return (
       <View style={styles.root}>
@@ -138,29 +182,49 @@ export function UserFormScreen({
   }
 
   const roles = (rolesQuery.data ?? []).filter((r) => r.isActive);
+  const isDeletedUser = Boolean(mode === 'edit' && userQuery.data?.deletedAt);
+  const isSelf = Boolean(mode === 'edit' && userId === actor?.id);
 
   return (
     <KeyboardAvoidingView
       style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 80}
     >
       <ResponsiveScrollBody form keyboardShouldPersistTaps="handled">
         {mode === 'edit' && userQuery.data ? (
-          <Card tone="primary" style={styles.userBanner}>
-            <Avatar name={fullName || userQuery.data.fullName} size="md" variant="primary" />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.bannerName} numberOfLines={1}>{userQuery.data.fullName}</Text>
-              <Text style={styles.bannerMeta} numberOfLines={1}>
-                {[userQuery.data.email, userQuery.data.phoneE164].filter(Boolean).join(' · ')}
-              </Text>
-            </View>
-            <Badge
-              label={active ? 'Active' : 'Disabled'}
-              variant={active ? 'success' : 'error'}
-              dot={active}
-            />
-          </Card>
+          <>
+            {isDeletedUser ? (
+              <NoticeBanner
+                variant="error"
+                icon="delete-outline"
+                title={`In Trash (Deleted by ${userQuery.data.deletedByName ?? 'Admin'})`}
+                message={`${
+                  userQuery.data.deleteReason
+                    ? `Reason: ${userQuery.data.deleteReason}. `
+                    : ''
+                }Deleted on ${
+                  userQuery.data.deletedAt
+                    ? formatAddisAbabaDateTime(userQuery.data.deletedAt, 'am')
+                    : ''
+                }. All completed site visits and projects by this employee remain preserved.`}
+              />
+            ) : null}
+            <Card tone="primary" style={styles.userBanner}>
+              <Avatar name={fullName || userQuery.data.fullName} size="md" variant="primary" />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.bannerName} numberOfLines={1}>{userQuery.data.fullName}</Text>
+                <Text style={styles.bannerMeta} numberOfLines={1}>
+                  {[userQuery.data.email, userQuery.data.phoneE164].filter(Boolean).join(' · ')}
+                </Text>
+              </View>
+              <Badge
+                label={isDeletedUser ? 'Trash' : active ? 'Active' : 'Disabled'}
+                variant={isDeletedUser ? 'error' : active ? 'success' : 'error'}
+                dot={!isDeletedUser && active}
+              />
+            </Card>
+          </>
         ) : null}
 
         <Card style={{ gap: spacing.md }}>
@@ -251,7 +315,7 @@ export function UserFormScreen({
           />
         </Card>
 
-        {mode === 'edit' && canResetPwd ? (
+        {mode === 'edit' && !isDeletedUser && canResetPwd ? (
           <Card style={{ gap: spacing.sm }}>
             <Text style={styles.sectionLabel}>Account Recovery</Text>
             <NoticeBanner
@@ -268,7 +332,116 @@ export function UserFormScreen({
             />
           </Card>
         ) : null}
+
+        {mode === 'edit' && !isSelf && (isDeletedUser ? canRestoreUser || canPermanentDeleteUser : canDeleteUser) ? (
+          <Card style={{ gap: spacing.sm }}>
+            <Text style={[styles.sectionLabel, { color: colors.error }]}>
+              {isDeletedUser ? 'Trash Recovery & Removal' : 'Move Employee to Trash'}
+            </Text>
+            <NoticeBanner
+              variant={isDeletedUser ? 'warning' : 'info'}
+              icon={isDeletedUser ? 'restore-from-trash' : 'delete-outline'}
+              message={
+                isDeletedUser
+                  ? 'Restore brings this account back to active users. Permanent deletion removes the account forever (blocked if visits/projects reference it).'
+                  : 'Moving an employee to Trash disables login cleanly without deleting any visits or projects they created.'
+              }
+            />
+            {isDeletedUser ? (
+              <>
+                {canRestoreUser ? (
+                  <Button
+                    label="Restore Employee to Active"
+                    icon="restore-from-trash"
+                    variant="accent"
+                    loading={saving}
+                    onPress={() => void handleConfirmDeleteOrRestore('restore')}
+                  />
+                ) : null}
+                {canPermanentDeleteUser ? (
+                  <Button
+                    label="Permanently Delete Employee"
+                    icon="delete-forever"
+                    variant="destructive"
+                    loading={saving}
+                    onPress={() => setDeleteModalMode('permanent')}
+                  />
+                ) : null}
+              </>
+            ) : canDeleteUser ? (
+              <Button
+                label="Move Employee to Trash"
+                icon="delete-outline"
+                variant="destructive"
+                loading={saving}
+                onPress={() => {
+                  setDeleteReason('');
+                  setDeleteModalMode('soft');
+                }}
+              />
+            ) : null}
+          </Card>
+        ) : null}
       </ResponsiveScrollBody>
+
+      <ModalDialog
+        visible={deleteModalMode !== null}
+        title={
+          deleteModalMode === 'permanent'
+            ? `Permanently Delete ${userQuery.data?.fullName ?? 'Employee'}?`
+            : `Move ${userQuery.data?.fullName ?? 'Employee'} to Trash`
+        }
+        titleColor={colors.error}
+        subtitle={
+          deleteModalMode === 'permanent'
+            ? 'This permanently removes the user account and cannot be undone.'
+            : 'Visits and projects created by this employee are preserved.'
+        }
+        onClose={() => {
+          if (!saving) setDeleteModalMode(null);
+        }}
+        footer={
+          <>
+            <Button
+              label="Cancel"
+              variant="secondary"
+              compact
+              disabled={saving}
+              onPress={() => setDeleteModalMode(null)}
+            />
+            <Button
+              label={deleteModalMode === 'permanent' ? 'Delete Forever' : 'Move to Trash'}
+              variant="destructive"
+              icon={deleteModalMode === 'permanent' ? 'delete-forever' : 'delete-outline'}
+              compact
+              loading={saving}
+              onPress={() =>
+                void handleConfirmDeleteOrRestore(
+                  deleteModalMode === 'permanent' ? 'permanent' : 'soft',
+                )
+              }
+            />
+          </>
+        }
+      >
+        {deleteModalMode === 'soft' ? (
+          <TextField
+            label="Reason (Optional)"
+            icon="notes"
+            placeholder="e.g. Left department or duplicate account"
+            value={deleteReason}
+            onChangeText={setDeleteReason}
+            multiline
+            numberOfLines={2}
+          />
+        ) : (
+          <NoticeBanner
+            variant="error"
+            icon="warning-amber"
+            message="If this user has completed site visits or created projects, leave them in Trash instead so audit history stays intact."
+          />
+        )}
+      </ModalDialog>
 
       <ModalDialog
         visible={Boolean(tempPasswordModal)}

@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   Pressable,
   RefreshControl,
-  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -16,7 +15,6 @@ import {
   Card,
   Chip,
   IconBox,
-  ResponsiveContainer,
   ResponsiveGrid,
   ResponsiveScrollBody,
   SafeTopHeader,
@@ -33,7 +31,8 @@ export function MyVisitsScreen({
 }: {
   navigation: { navigate: (route: string, params?: Record<string, unknown>) => void };
 }) {
-  const { twoColWhenTablet, sectionGap } = useResponsiveLayout();
+  const { twoColWhenTablet } = useResponsiveLayout();
+  const tabletCardFlex = twoColWhenTablet > 1 ? { flex: 1 } : undefined;
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<VisitStatus | undefined>(undefined);
 
@@ -60,40 +59,39 @@ export function MyVisitsScreen({
         rightElement={<Badge label={`${query.data?.total ?? 0}`} variant="primary" />}
       />
 
-      <ResponsiveContainer style={{ paddingTop: sectionGap, gap: spacing.sm }}>
-        <SearchBar
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search site name or permit number..."
-        />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <Chip label="All" icon="list-alt" selected={!status} onPress={() => setStatus(undefined)} />
-          <Chip
-            label="In Progress"
-            icon="timelapse"
-            selected={status === 'in_progress'}
-            onPress={() => setStatus('in_progress')}
-          />
-          <Chip
-            label="Completed"
-            icon="check-circle-outline"
-            selected={status === 'completed'}
-            onPress={() => setStatus('completed')}
-          />
-          <Chip
-            label="Cancelled"
-            icon="cancel"
-            selected={status === 'cancelled'}
-            onPress={() => setStatus('cancelled')}
-          />
-        </ScrollView>
-      </ResponsiveContainer>
-
       <ResponsiveScrollBody
         refreshControl={
           <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
         }
       >
+        <View style={{ gap: spacing.sm }}>
+          <SearchBar
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search site name or permit number..."
+          />
+          <View style={styles.chipWrap}>
+            <Chip label="All" icon="list-alt" selected={!status} onPress={() => setStatus(undefined)} />
+            <Chip
+              label="In Progress"
+              icon="timelapse"
+              selected={status === 'in_progress'}
+              onPress={() => setStatus('in_progress')}
+            />
+            <Chip
+              label="Completed"
+              icon="check-circle-outline"
+              selected={status === 'completed'}
+              onPress={() => setStatus('completed')}
+            />
+            <Chip
+              label="Cancelled"
+              icon="cancel"
+              selected={status === 'cancelled'}
+              onPress={() => setStatus('cancelled')}
+            />
+          </View>
+        </View>
         {query.isLoading ? (
           <StateNotice kind="loading" message="Loading visit history..." />
         ) : query.isError ? (
@@ -108,7 +106,7 @@ export function MyVisitsScreen({
               return (
                 <Pressable
                   key={visit.id}
-                  style={{ flex: 1 }}
+                  style={tabletCardFlex}
                   onPress={() =>
                     navigation.navigate(
                       isActive ? 'ActiveVisit' : 'VisitDetail',
@@ -116,12 +114,12 @@ export function MyVisitsScreen({
                     )
                   }
                 >
-                  <Card accentBorder={isActive} style={{ flex: 1, gap: spacing.sm }}>
+                  <Card accentBorder={isActive} style={[tabletCardFlex, { gap: 10 }]}>
                     <View style={styles.rowBetween}>
                       <View style={styles.titleRow}>
                         <IconBox icon="business" tone={iconTone} size="sm" />
                         <View style={{ flex: 1, minWidth: 0 }}>
-                          <Text style={styles.cardTitle} numberOfLines={1}>
+                          <Text style={styles.cardTitle} numberOfLines={2}>
                             {visit.siteName}
                           </Text>
                           <Text style={styles.permitText} numberOfLines={1}>
@@ -173,7 +171,7 @@ export function MyVisitsScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  chips: { gap: spacing.xs, paddingBottom: 4 },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
   cardTitle: { fontSize: 15, fontWeight: '700', color: colors.onSurface },

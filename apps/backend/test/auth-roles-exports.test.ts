@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { PERMISSION_KEYS, SYSTEM_ROLE_NAMES } from '@repo/shared-types';
 import { AuthService, hashRefreshToken } from '../src/auth/auth.service';
 import { ExportsService } from '../src/exports/exports.service';
 import { RolesService } from '../src/roles/roles.service';
+import { UsersService } from '../src/users/users.service';
 import type { AuthenticatedRequestUser } from '../src/common/decorators/auth.decorators';
 
 const superActor: AuthenticatedRequestUser = {
@@ -209,4 +210,172 @@ test('ExportsService generates EAT-labeled CSV and real PDF binary and audits ex
   const pdf = await service.generateVisitsPdf({}, superActor);
   assert.equal(pdf.subarray(0, 4).toString('utf8'), '%PDF');
   assert.deepEqual(actions, ['EXPORT_CSV_GENERATED', 'EXPORT_PDF_GENERATED']);
+});
+
+test('UsersService softDelete moves user to Trash preserving visits, restore reactivates, permanentDelete respects history', async () => {
+  const now = new Date('2026-12-08T12:00:00.000Z');
+  let userState: {
+    active: boolean;
+    deletedAt: Date | null;
+    deletedById: string | null;
+    deleteReason: string | null;
+  } = {
+    active: true,
+    deletedAt: null,
+    deletedById: null,
+    deleteReason: null,
+  };
+  let visitsCount = 2;
+  let permanentlyDeleted = false;
+
+  const prismaMock = {
+    $transaction: async (cb: (tx: unknown) => Promise<unknown>) => cb(prismaMock),
+    refreshSession: {
+      updateMany: async () => ({ count: 1 }),
+    },
+    user: {
+      findUnique: async () => ({
+        id: 'emp-1',
+        fullName: 'Dagmawi Adane',
+        email: 'dagi@aacpa.gov.et',
+        phoneE164: '+251911223344',
+        active: userState.active,
+        mustChangePassword: false,
+        deletedAt: userState.deletedAt,
+        deletedById: userState.deletedById,
+        deletedBy: userState.deletedById ? { fullName: 'Tigist Alemu' } : null,
+        deleteReason: userState.deleteReason,
+        createdAt: now,
+        updatedAt: now,
+        userRoles: [
+          {
+            role: {
+              id: 'role-emp',
+              name: SYSTEM_ROLE_NAMES.EMPLOYEE,
+              description: 'Employee',
+              isSystem: false,
+              isActive: true,
+            },
+          },
+        ],
+        _count: {
+          siteVisitReports: visitsCount,
+          createdProjects: 0,
+        },
+      }),
+      update: async ({
+        data,
+      }: {
+        data: {
+          active?: boolean;
+          deletedAt?: Date | null;
+          deletedById?: string | null;
+          deleteReason?: string | null;
+        };
+      }) => {
+        userState = {
+          active: data.active ?? userState.active,
+          deletedAt: data.deletedAt === undefined ? userState.deletedAt : data.deletedAt,
+          deletedById: data.deletedById === undefined ? userState.deletedById : data.deletedById,
+          deleteReason: data.deleteReason === undefined ? userState.deleteReason : data.deleteReason,
+        };
+        return {
+          id: 'emp-1',
+          fullName: 'Dagmawi Adane',
+          email: 'dagi@aacpa.gov.et',
+          phoneE164: '+251911223344',
+          active: userState.active,
+          mustChangePassword: false,
+          deletedAt: userState.deletedAt,
+          deletedBy: userState.deletedById ? { fullName: 'Tigist Alemu' } : null,
+          deleteReason: userState.deleteReason,
+          createdAt: now,
+          updatedAt: now,
+          userRoles: [
+            {
+              role: {
+                id: 'role-emp',
+                name: SYSTEM_ROLE_NAMES.EMPLOYEE,
+                description: 'Employee',
+                isSystem: false,
+                isActive: true,
+              },
+            },
+          ],
+        };
+      },
+      delete: async () => {
+        permanentlyDeleted = true;
+        return { id: 'emp-1' };
+      },
+    },
+  };
+
+  const service = new UsersService(
+    prismaMock as never,
+    { invalidateUser: () => undefined } as never,
+    { record: async () => undefined } as never,
+  );
+
+  // Soft-delete disables account & puts in Trash while leaving visits untouched
+  const trashed = await service.softDelete('emp-1', 'Transferred', superActor);
+  assert.equal(trashed.active, false);
+  assert.ok(trashed.deletedAt);
+  assert.equal(trashed.deleteReason, 'Transferred');
+
+  // Cannot permanently delete while historical visits still reference this employee
+  await assert.rejects(() => service.permanentDelete('emp-1', superActor), ConflictException);
+
+  // Restore clears Trash metadata and reactivates account
+  const restored = await service.restore('emp-1', superActor);
+  assert.equal(restored.deletedAt, null);
+  assert.equal(restored.active, true);
+
+  // Move back to Trash and remove historical references -> permanentDelete succeeds
+  await service.softDelete('emp-1', 'Cleanup', superActor);
+  visitsCount = 0;
+  const wiped = await service.permanentDelete('emp-1', superActor);
+  assert.equal(wiped.deleted, true);
+  assert.equal(permanentlyDeleted, true);
+});
+
+test('RolesService deleteRole blocks system roles or assigned roles and deletes empty custom role', async () => {
+  let deleted = false;
+  let roleState = {
+    id: 'role-custom',
+    name: 'Supervisor',
+    isSystem: false,
+    userCount: 1,
+  };
+
+  const prismaMock = {
+    role: {
+      findUnique: async () => ({
+        id: roleState.id,
+        name: roleState.name,
+        isSystem: roleState.isSystem,
+        _count: { userRoles: roleState.userCount },
+      }),
+      delete: async () => {
+        deleted = true;
+        return { id: roleState.id };
+      },
+    },
+  };
+
+  const service = new RolesService(
+    prismaMock as never,
+    { invalidateAll: () => undefined } as never,
+    { record: async () => undefined } as never,
+  );
+
+  await assert.rejects(() => service.deleteRole('role-custom', superActor), ConflictException);
+
+  roleState = { id: 'role-sa', name: SYSTEM_ROLE_NAMES.SUPER_ADMIN, isSystem: true, userCount: 0 };
+  await assert.rejects(() => service.deleteRole('role-sa', superActor), ForbiddenException);
+
+  roleState = { id: 'role-custom', name: 'Supervisor', isSystem: false, userCount: 0 };
+  const res = await service.deleteRole('role-custom', superActor);
+  assert.equal(res.deleted, true);
+  assert.equal(deleted, true);
 });

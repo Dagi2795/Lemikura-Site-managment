@@ -233,6 +233,45 @@ export class RolesService {
     }));
   }
 
+  async deleteRole(
+    id: string,
+    actor: AuthenticatedRequestUser,
+  ): Promise<{ deleted: true; id: string }> {
+    const role = await this.prisma.role.findUnique({
+      where: { id },
+      include: { _count: { select: { userRoles: true } } },
+    });
+    if (!role) {
+      throw new NotFoundException('Role not found.');
+    }
+
+    if (
+      role.isSystem ||
+      (Object.values(SYSTEM_ROLE_NAMES) as string[]).includes(role.name)
+    ) {
+      throw new ForbiddenException('System roles cannot be deleted.');
+    }
+
+    if (role._count.userRoles > 0) {
+      throw new ConflictException(
+        `Cannot delete role "${role.name}" while it is assigned to ${role._count.userRoles} user(s). Unassign this role from those users first.`,
+      );
+    }
+
+    await this.prisma.role.delete({ where: { id } });
+    this.authCache.invalidateAll();
+
+    await this.auditService.record({
+      actorId: actor.id,
+      action: 'ROLE_PERMANENTLY_DELETED',
+      targetType: 'Role',
+      targetId: id,
+      metadata: { name: role.name },
+    });
+
+    return { deleted: true, id };
+  }
+
   private toRoleDto(role: {
     id: string;
     name: string;

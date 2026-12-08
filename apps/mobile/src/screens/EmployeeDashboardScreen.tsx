@@ -36,6 +36,7 @@ export function EmployeeDashboardScreen({
   const user = useAuthStore((s) => s.user);
   const canStart = hasPermission(user, PERMISSION_KEYS.VISITS_START);
   const { isCompact, twoColWhenTablet, scaleSize } = useResponsiveLayout();
+  const tabletCardFlex = twoColWhenTablet > 1 ? { flex: 1 } : undefined;
 
   const myVisitsQuery = useQuery({
     queryKey: ['visits', 'my', 'dashboard'],
@@ -216,10 +217,10 @@ export function EmployeeDashboardScreen({
                   {recentVisits.map((visit) => (
                     <Pressable
                       key={visit.id}
-                      style={{ flex: 1 }}
+                      style={tabletCardFlex}
                       onPress={() => navigation.navigate('VisitDetail', { visitId: visit.id })}
                     >
-                      <Card style={{ flex: 1, gap: spacing.xs }}>
+                      <Card style={[tabletCardFlex, { gap: spacing.xs }]}>
                         <View style={styles.rowBetween}>
                           <View style={styles.rowGapCompact}>
                             <IconBox

@@ -67,14 +67,18 @@ export class AuthService {
       }
     }
 
-    if (!user || !user.active) {
+    if (!user || !user.active || user.deletedAt) {
       await this.auditService.record({
         actorId: user?.id ?? null,
         action: 'AUTH_LOGIN_FAILURE',
         targetType: 'User',
         targetId: user?.id ?? null,
         outcome: 'FAILURE',
-        reason: !user ? 'Unknown account identifier' : 'Inactive account',
+        reason: !user
+          ? 'Unknown account identifier'
+          : user.deletedAt
+            ? 'Soft-deleted account'
+            : 'Inactive account',
       });
       throw new UnauthorizedException('Invalid credentials.');
     }
@@ -132,7 +136,7 @@ export class AuthService {
       throw new UnauthorizedException('Session revoked. Please sign in again.');
     }
 
-    if (session.expiresAt.getTime() <= Date.now() || !session.user.active) {
+    if (session.expiresAt.getTime() <= Date.now() || !session.user.active || session.user.deletedAt) {
       await this.prisma.refreshSession.update({
         where: { id: session.id },
         data: { revokedAt: new Date() },

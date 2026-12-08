@@ -18,6 +18,7 @@ export function ForceChangePasswordScreen() {
   const insets = useSafeAreaInsets();
   const keyboardVisible = useKeyboardVisible();
   const { horizontalPadding, isTablet, scaleSize } = useResponsiveLayout();
+  const compactPhoneKeyboard = keyboardVisible && !isTablet;
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -92,7 +93,7 @@ export function ForceChangePasswordScreen() {
   return (
     <KeyboardAvoidingView
       style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 12}
     >
       <ScrollView
@@ -100,7 +101,8 @@ export function ForceChangePasswordScreen() {
         contentContainerStyle={[
           styles.content,
           {
-            justifyContent: keyboardVisible ? 'flex-start' : 'center',
+            justifyContent: compactPhoneKeyboard ? 'flex-start' : 'center',
+            alignItems: 'center',
             paddingTop: Math.max(insets.top, 12) + spacing.md,
             paddingBottom: Math.max(insets.bottom, 16) + spacing.lg,
             paddingLeft: Math.max(insets.left, horizontalPadding),

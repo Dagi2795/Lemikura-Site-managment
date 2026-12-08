@@ -9,7 +9,6 @@ import {
   Button,
   Card,
   Chip,
-  ResponsiveContainer,
   ResponsiveGrid,
   ResponsiveScrollBody,
   SearchBar,
@@ -17,11 +16,11 @@ import {
   StateNotice,
 } from '../components/ui';
 import { apiClient } from '../lib/api';
-import { hasPermission, useAuthStore } from '../store/authStore';
+import { hasAnyPermission, hasPermission, useAuthStore } from '../store/authStore';
 import { useResponsiveLayout } from '../theme/responsive';
 import { colors, spacing } from '../theme/tokens';
 
-type ActiveFilter = 'all' | 'active' | 'disabled';
+type ActiveFilter = 'all' | 'active' | 'disabled' | 'trash';
 
 export function UsersListScreen({
   navigation,
@@ -30,15 +29,22 @@ export function UsersListScreen({
 }) {
   const actor = useAuthStore((s) => s.user);
   const canCreate = hasPermission(actor, PERMISSION_KEYS.USERS_CREATE);
-  const { twoColWhenTablet, sectionGap } = useResponsiveLayout();
+  const canSeeTrash = hasAnyPermission(actor, [
+    PERMISSION_KEYS.USERS_DELETE,
+    PERMISSION_KEYS.USERS_RESTORE,
+    PERMISSION_KEYS.USERS_PERMANENT_DELETE,
+  ]);
+  const { twoColWhenTablet } = useResponsiveLayout();
+  const tabletCardFlex = twoColWhenTablet > 1 ? { flex: 1 } : undefined;
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<ActiveFilter>('all');
 
   const query = useQuery({
-    queryKey: ['users', 'list', search],
+    queryKey: ['users', 'list', { search, trash: filter === 'trash' }],
     queryFn: () =>
       apiClient.users.list({
         search: search.trim() || undefined,
+        deletedOnly: filter === 'trash' ? true : undefined,
         page: 1,
         pageSize: 50,
       }),
@@ -46,6 +52,7 @@ export function UsersListScreen({
 
   const allUsers = query.data?.items ?? [];
   const users = allUsers.filter((u) => {
+    if (filter === 'trash') return Boolean(u.deletedAt);
     if (filter === 'active') return u.active;
     if (filter === 'disabled') return !u.active;
     return true;
@@ -53,38 +60,45 @@ export function UsersListScreen({
 
   return (
     <View style={styles.root}>
-      <ResponsiveContainer style={{ paddingTop: sectionGap, gap: spacing.sm }}>
-        <SearchBar
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search name, email, or +251 phone..."
-        />
-        <View style={styles.filterRow}>
-          <View style={styles.chips}>
-            <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
-            <Chip label="Active" selected={filter === 'active'} onPress={() => setFilter('active')} />
-            <Chip
-              label="Disabled"
-              selected={filter === 'disabled'}
-              onPress={() => setFilter('disabled')}
-            />
-          </View>
-          {canCreate ? (
-            <Button
-              label="New User"
-              icon="person-add"
-              compact
-              onPress={() => navigation.navigate('UserForm', { mode: 'create' })}
-            />
-          ) : null}
-        </View>
-      </ResponsiveContainer>
-
       <ResponsiveScrollBody
         refreshControl={
           <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
         }
       >
+        <View style={{ gap: spacing.sm }}>
+          <SearchBar
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search name, email, or +251 phone..."
+          />
+          <View style={styles.filterRow}>
+            <View style={styles.chips}>
+              <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
+              <Chip label="Active" selected={filter === 'active'} onPress={() => setFilter('active')} />
+              <Chip
+                label="Disabled"
+                selected={filter === 'disabled'}
+                onPress={() => setFilter('disabled')}
+              />
+              {canSeeTrash ? (
+                <Chip
+                  label="Trash"
+                  icon="delete-outline"
+                  selected={filter === 'trash'}
+                  onPress={() => setFilter('trash')}
+                />
+              ) : null}
+            </View>
+            {canCreate ? (
+              <Button
+                label="New User"
+                icon="person-add"
+                compact
+                onPress={() => navigation.navigate('UserForm', { mode: 'create' })}
+              />
+            ) : null}
+          </View>
+        </View>
         {!query.isLoading && !query.isError ? (
           <SectionHeader title="User Accounts" count={users.length} />
         ) : null}
@@ -100,10 +114,10 @@ export function UsersListScreen({
             {users.map((u) => (
               <Pressable
                 key={u.id}
-                style={{ flex: 1 }}
+                style={tabletCardFlex}
                 onPress={() => navigation.navigate('UserForm', { mode: 'edit', userId: u.id })}
               >
-                <Card style={{ flex: 1, gap: spacing.sm }}>
+                <Card style={[tabletCardFlex, { gap: spacing.sm }]}>
                   <View style={styles.rowBetween}>
                     <View style={styles.userLeft}>
                       <Avatar name={u.fullName} size="md" variant={u.active ? 'soft' : 'accent'} />
@@ -115,9 +129,9 @@ export function UsersListScreen({
                       </View>
                     </View>
                     <Badge
-                      label={u.active ? 'Active' : 'Disabled'}
-                      variant={u.active ? 'success' : 'error'}
-                      dot={u.active}
+                      label={u.deletedAt ? 'In Trash' : u.active ? 'Active' : 'Disabled'}
+                      variant={u.deletedAt ? 'error' : u.active ? 'success' : 'error'}
+                      dot={!u.deletedAt && u.active}
                     />
                   </View>
 

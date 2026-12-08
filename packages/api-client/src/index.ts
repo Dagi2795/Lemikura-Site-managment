@@ -197,7 +197,13 @@ export function createApiClient(config: ApiClientConfig) {
       },
     },
     users: {
-      list(params: { search?: string; active?: boolean; page?: number; pageSize?: number } = {}) {
+      list(params: {
+        search?: string;
+        active?: boolean;
+        deletedOnly?: boolean;
+        page?: number;
+        pageSize?: number;
+      } = {}) {
         return request<PaginatedResponse<UserListItemDto>>(`/api/v1/users${toQueryString(params)}`);
       },
       get(id: string) {
@@ -229,6 +235,22 @@ export function createApiClient(config: ApiClientConfig) {
           method: 'POST',
         });
       },
+      softDelete(id: string, reason?: string) {
+        return request<UserListItemDto>(`/api/v1/users/${id}`, {
+          method: 'DELETE',
+          body: JSON.stringify(reason ? { reason } : {}),
+        });
+      },
+      restore(id: string) {
+        return request<UserListItemDto>(`/api/v1/users/${id}/restore`, {
+          method: 'POST',
+        });
+      },
+      permanentDelete(id: string) {
+        return request<{ deleted: true; id: string }>(`/api/v1/users/${id}/permanent`, {
+          method: 'DELETE',
+        });
+      },
     },
     roles: {
       list() {
@@ -253,6 +275,11 @@ export function createApiClient(config: ApiClientConfig) {
         return request<RoleDetailDto>(`/api/v1/roles/${id}/permissions`, {
           method: 'PUT',
           body: JSON.stringify({ permissionCodes }),
+        });
+      },
+      delete(id: string) {
+        return request<{ deleted: true; id: string }>(`/api/v1/roles/${id}`, {
+          method: 'DELETE',
         });
       },
     },
@@ -337,6 +364,11 @@ export function createApiClient(config: ApiClientConfig) {
           method: 'POST',
         });
       },
+      permanentDelete(id: string) {
+        return request<{ deleted: true; id: string }>(`/api/v1/visits/${id}/permanent`, {
+          method: 'DELETE',
+        });
+      },
     },
     auditLogs: {
       list(params: AuditFilterParams = {}) {
@@ -396,6 +428,11 @@ export function createApiClient(config: ApiClientConfig) {
           method: 'POST',
         });
       },
+      permanentDelete(id: string) {
+        return request<{ deleted: true; id: string }>(`/api/v1/projects/${id}/permanent`, {
+          method: 'DELETE',
+        });
+      },
       softDeleteStep(projectId: string, stepId: string, reason?: string) {
         return request<ProjectDetailDto>(`/api/v1/projects/${projectId}/steps/${stepId}`, {
           method: 'DELETE',
@@ -406,6 +443,14 @@ export function createApiClient(config: ApiClientConfig) {
         return request<ProjectDetailDto>(`/api/v1/projects/${projectId}/steps/${stepId}/restore`, {
           method: 'POST',
         });
+      },
+      permanentDeleteStep(projectId: string, stepId: string) {
+        return request<{ deleted: true; id: string }>(
+          `/api/v1/projects/${projectId}/steps/${stepId}/permanent`,
+          {
+            method: 'DELETE',
+          },
+        );
       },
       listDeletedSteps(params: { search?: string; page?: number; pageSize?: number } = {}) {
         return request<PaginatedResponse<ProjectStepDto>>(

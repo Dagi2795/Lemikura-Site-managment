@@ -27,13 +27,13 @@ export function useResponsiveLayout(): ResponsiveLayout {
   const isLargeTablet = width >= 900;
   const isLandscape = width > height;
 
-  const horizontalPadding = isCompact ? 12 : isTablet ? 24 : 16;
-  const sectionGap = isCompact ? 12 : isTablet ? 20 : 16;
-  const gridColumns = isLargeTablet ? 3 : isTablet ? 2 : 1;
-  const twoColWhenTablet = isTablet ? 2 : 1;
-  const contentMaxWidth = isLargeTablet ? 1040 : isTablet ? 760 : undefined;
-  const formMaxWidth = isTablet ? 680 : undefined;
-  const modalMaxWidth = isTablet ? 520 : 420;
+  const horizontalPadding = isCompact ? 12 : isTablet ? 20 : 16;
+  const sectionGap = isCompact ? 12 : isTablet ? 18 : 16;
+  const gridColumns = 1;
+  const twoColWhenTablet = 1;
+  const contentMaxWidth = undefined;
+  const formMaxWidth = undefined;
+  const modalMaxWidth = isTablet ? 560 : 420;
 
   const multiplier = isCompact ? 0.94 : isTablet ? 1.04 : 1;
   const scaleSize = (base: number) => Math.round(base * multiplier);

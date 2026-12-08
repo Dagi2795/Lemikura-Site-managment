@@ -62,12 +62,23 @@ export class ProjectsService {
     private readonly auditService: AuditService,
   ) {}
 
+  private canReadAll(actor?: AuthenticatedRequestUser): boolean {
+    return !actor || actor.permissions.includes(PERMISSION_KEYS.PROJECTS_READ_ALL);
+  }
+
+  private assertProjectAccess(createdById: string, actor?: AuthenticatedRequestUser): void {
+    if (!this.canReadAll(actor) && actor && createdById !== actor.id) {
+      throw new ForbiddenException('You only have permission to view or manage your own projects.');
+    }
+  }
+
   async list(
     filters: ProjectFilterParams,
     actor?: AuthenticatedRequestUser,
   ): Promise<PaginatedResponse<ProjectSummaryDto>> {
     const page = filters.page ?? 1;
     const pageSize = filters.pageSize ?? 20;
+    const canReadAll = this.canReadAll(actor);
     const where: Prisma.ProjectWhereInput = {
       deletedAt: filters.deletedOnly ? { not: null } : null,
     };
@@ -75,7 +86,7 @@ export class ProjectsService {
     if (filters.woreda?.trim()) {
       where.woreda = { contains: filters.woreda.trim(), mode: 'insensitive' };
     }
-    if (filters.mineOnly && actor) {
+    if ((!canReadAll || filters.mineOnly) && actor) {
       where.createdById = actor.id;
     }
 
@@ -157,6 +168,7 @@ export class ProjectsService {
     if (!row) {
       throw new NotFoundException('Project not found.');
     }
+    this.assertProjectAccess(row.createdById, actor);
     if (
       row.deletedAt &&
       actor &&
@@ -262,6 +274,7 @@ export class ProjectsService {
     if (!existing || existing.deletedAt) {
       throw new NotFoundException('Project not found.');
     }
+    this.assertProjectAccess(existing.createdById, actor);
 
     const activeSteps = existing.steps.filter((s) => !s.deletedAt);
     const subCity = input.subCity !== undefined ? input.subCity.trim() || DEFAULT_SUB_CITY : undefined;
@@ -349,6 +362,7 @@ export class ProjectsService {
     if (!existing || existing.deletedAt) {
       throw new NotFoundException('Project not found.');
     }
+    this.assertProjectAccess(existing.createdById, actor);
 
     const hasActiveVisit = existing.steps.some((step) =>
       !step.deletedAt && step.visits.some((v) => v.status === 'in_progress' && !v.deletedAt),
@@ -390,6 +404,7 @@ export class ProjectsService {
     if (!existing) {
       throw new NotFoundException('Project not found.');
     }
+    this.assertProjectAccess(existing.createdById, actor);
     if (!existing.deletedAt) {
       throw new BadRequestException('Project is not deleted.');
     }
@@ -414,6 +429,32 @@ export class ProjectsService {
     return this.getById(id, actor);
   }
 
+  async permanentDelete(
+    id: string,
+    actor: AuthenticatedRequestUser,
+  ): Promise<{ deleted: true; id: string }> {
+    const existing = await this.prisma.project.findUnique({ where: { id } });
+    if (!existing) {
+      throw new NotFoundException('Project not found.');
+    }
+    this.assertProjectAccess(existing.createdById, actor);
+    if (!existing.deletedAt) {
+      throw new BadRequestException('Move project to Trash first before permanently deleting.');
+    }
+
+    await this.prisma.project.delete({ where: { id } });
+
+    await this.auditService.record({
+      actorId: actor.id,
+      action: 'PROJECT_PERMANENTLY_DELETED',
+      targetType: 'Project',
+      targetId: id,
+      metadata: { projectCode: existing.projectCode, name: existing.name },
+    });
+
+    return { deleted: true, id };
+  }
+
   async softDeleteStep(
     projectId: string,
     stepId: string,
@@ -423,11 +464,15 @@ export class ProjectsService {
     const step = await this.prisma.projectStep.findFirst({
       where: { id: stepId, projectId, deletedAt: null },
       include: {
+        project: { select: { createdById: true } },
         visits: { where: { deletedAt: null, status: 'in_progress' }, select: { id: true } },
       },
     });
     if (!step) {
       throw new NotFoundException('Project step not found.');
+    }
+    if (step.project) {
+      this.assertProjectAccess(step.project.createdById, actor);
     }
     if (step.visits.length > 0) {
       throw new ConflictException(
@@ -479,9 +524,15 @@ export class ProjectsService {
   ): Promise<ProjectDetailDto> {
     const step = await this.prisma.projectStep.findFirst({
       where: { id: stepId, projectId },
+      include: {
+        project: { select: { createdById: true } },
+      },
     });
     if (!step) {
       throw new NotFoundException('Project step not found.');
+    }
+    if (step.project) {
+      this.assertProjectAccess(step.project.createdById, actor);
     }
     if (!step.deletedAt) {
       throw new BadRequestException('Project step is not deleted.');
@@ -517,14 +568,53 @@ export class ProjectsService {
     return this.getById(projectId, actor);
   }
 
-  async listDeletedSteps(filters: ProjectFilterParams): Promise<PaginatedResponse<ProjectStepDto>> {
+  async permanentDeleteStep(
+    projectId: string,
+    stepId: string,
+    actor: AuthenticatedRequestUser,
+  ): Promise<{ deleted: true; id: string }> {
+    const step = await this.prisma.projectStep.findFirst({
+      where: { id: stepId, projectId },
+      include: { project: { select: { createdById: true } } },
+    });
+    if (!step) {
+      throw new NotFoundException('Project step not found.');
+    }
+    if (step.project) {
+      this.assertProjectAccess(step.project.createdById, actor);
+    }
+    if (!step.deletedAt) {
+      throw new BadRequestException('Move step to Trash first before permanently deleting.');
+    }
+
+    await this.prisma.projectStep.delete({ where: { id: stepId } });
+
+    await this.auditService.record({
+      actorId: actor.id,
+      action: 'PROJECT_STEP_PERMANENTLY_DELETED',
+      targetType: 'ProjectStep',
+      targetId: stepId,
+      metadata: { projectId, stepNumber: step.stepNumber, title: step.title },
+    });
+
+    return { deleted: true, id: stepId };
+  }
+
+  async listDeletedSteps(
+    filters: ProjectFilterParams,
+    actor?: AuthenticatedRequestUser,
+  ): Promise<PaginatedResponse<ProjectStepDto>> {
     const page = filters.page ?? 1;
     const pageSize = filters.pageSize ?? 20;
     const q = filters.search?.trim();
+    const canReadAll = this.canReadAll(actor);
 
     const where: Prisma.ProjectStepWhereInput = {
       deletedAt: { not: null },
-      project: { deletedAt: null },
+      project: {
+        deletedAt: null,
+        ...(!canReadAll && actor ? { createdById: actor.id } : {}),
+      },
       ...(q
         ? {
             OR: [
@@ -577,9 +667,15 @@ export class ProjectsService {
   ): Promise<ProjectDetailDto> {
     const existing = await this.prisma.projectStep.findFirst({
       where: { id: stepId, projectId },
+      include: {
+        project: { select: { createdById: true } },
+      },
     });
     if (!existing) {
       throw new NotFoundException('Project step not found.');
+    }
+    if (existing.project) {
+      this.assertProjectAccess(existing.project.createdById, actor);
     }
 
     const trimmedTitle = title.trim();

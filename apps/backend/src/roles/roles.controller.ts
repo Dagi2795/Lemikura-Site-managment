@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { PERMISSION_KEYS } from '@repo/shared-types';
 import {
@@ -60,5 +60,11 @@ export class RolesController {
     @CurrentUser() actor: AuthenticatedRequestUser,
   ) {
     return this.rolesService.updateRolePermissions(id, body.permissionCodes, actor);
+  }
+
+  @Delete(':id')
+  @RequirePermissions(PERMISSION_KEYS.ROLES_DELETE)
+  deleteRole(@Param('id') id: string, @CurrentUser() actor: AuthenticatedRequestUser) {
+    return this.rolesService.deleteRole(id, actor);
   }
 }

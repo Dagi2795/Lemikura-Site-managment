@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { PERMISSION_KEYS } from '@repo/shared-types';
 import type { AuthenticatedRequestUser } from '../src/common/decorators/auth.decorators';
 import { ProjectsService } from '../src/projects/projects.service';
@@ -31,6 +31,7 @@ test('ProjectsService creates N steps and computes 0-100% graphical progress acc
   let capturedStepsCount = 0;
 
   const prismaMock = {
+    $transaction: async (ops: Array<Promise<unknown>>) => Promise.all(ops),
     project: {
       create: async ({ data }: { data: { steps: { create: Array<{ stepNumber: number; title: string }> } } }) => {
         capturedStepsCount = data.steps.create.length;
@@ -458,4 +459,98 @@ test('ProjectsService softDelete and restore preserve data cleanly and adjust de
 
   const restoredProj = await service.restore('proj-1', actor);
   assert.equal(restoredProj.deletedAt, null);
+});
+
+test('ProjectsService scopes list and getById to creator unless actor holds projects.read_all', async () => {
+  const now = new Date('2026-12-08T08:00:00.000Z');
+  let capturedWhere: Record<string, unknown> | undefined;
+
+  const prismaMock = {
+    $transaction: async (ops: Array<Promise<unknown>>) => Promise.all(ops),
+    project: {
+      findMany: async ({ where }: { where: Record<string, unknown> }) => {
+        capturedWhere = where;
+        return [];
+      },
+      count: async () => 0,
+      findUnique: async () => ({
+        id: 'proj-other',
+        projectCode: 'LK-PRJ-000009',
+        name: 'Other Officer Site',
+        permitNumber: 'AA-LK-2026-999',
+        siteAddress: 'Bole Arabsa',
+        subCity: 'Lemi Kura',
+        woreda: '09',
+        totalSteps: 1,
+        createdById: 'user-other',
+        createdBy: { id: 'user-other', fullName: 'Dawit Kebede' },
+        deletedAt: null,
+        deletedBy: null,
+        deleteReason: null,
+        createdAt: now,
+        updatedAt: now,
+        steps: [
+          {
+            id: 's-other-1',
+            projectId: 'proj-other',
+            stepNumber: 1,
+            title: 'Step 1',
+            deletedAt: null,
+            deletedBy: null,
+            deleteReason: null,
+            visits: [],
+          },
+        ],
+      }),
+    },
+  };
+
+  const service = new ProjectsService(prismaMock as never, { record: async () => undefined } as never);
+
+  // Employee without projects.read_all gets scoped list & ForbiddenException on another user's project
+  await service.list({}, actor);
+  assert.equal(capturedWhere?.createdById, 'user-1');
+  await assert.rejects(() => service.getById('proj-other', actor), ForbiddenException);
+
+  // Officer with projects.read_all sees all creators unless mineOnly is explicitly requested
+  const officerActor: AuthenticatedRequestUser = {
+    ...actor,
+    id: 'officer-1',
+    permissions: [...actor.permissions, PERMISSION_KEYS.PROJECTS_READ_ALL],
+  };
+  await service.list({}, officerActor);
+  assert.equal(capturedWhere?.createdById, undefined);
+
+  const fetched = await service.getById('proj-other', officerActor);
+  assert.equal(fetched.id, 'proj-other');
+  assert.equal(fetched.createdById, 'user-other');
+});
+
+test('ProjectsService permanentDelete requires Trash state before removing record forever', async () => {
+  let deletedAt: Date | null = null;
+  let permanentlyRemoved = false;
+
+  const prismaMock = {
+    project: {
+      findUnique: async () => ({
+        id: 'proj-del',
+        projectCode: 'LK-PRJ-000012',
+        name: 'Trash Site',
+        createdById: 'user-1',
+        deletedAt,
+      }),
+      delete: async () => {
+        permanentlyRemoved = true;
+        return { id: 'proj-del' };
+      },
+    },
+  };
+
+  const service = new ProjectsService(prismaMock as never, { record: async () => undefined } as never);
+  await assert.rejects(() => service.permanentDelete('proj-del', actor), BadRequestException);
+
+  deletedAt = new Date('2026-12-08T12:00:00.000Z');
+  const res = await service.permanentDelete('proj-del', actor);
+  assert.equal(res.deleted, true);
+  assert.equal(permanentlyRemoved, true);
 });

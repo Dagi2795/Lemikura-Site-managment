@@ -69,18 +69,22 @@ export class VisitsController {
   }
 
   @Get()
-  @RequirePermissions(PERMISSION_KEYS.VISITS_READ_ALL)
+  @RequirePermissions()
   listAll(
     @Query(new ZodValidationPipe(visitHistoryFilterSchema))
     query: ReturnType<typeof visitHistoryFilterSchema.parse>,
     @CurrentUser() actor: AuthenticatedRequestUser,
   ) {
-    if (
-      query.deletedOnly &&
-      !actor.permissions.includes(PERMISSION_KEYS.VISITS_RESTORE) &&
-      !actor.permissions.includes(PERMISSION_KEYS.VISITS_DELETE)
-    ) {
-      throw new ForbiddenException('You do not have permission to view deleted site visits.');
+    if (query.deletedOnly) {
+      const canSeeTrash =
+        actor.permissions.includes(PERMISSION_KEYS.VISITS_RESTORE) ||
+        actor.permissions.includes(PERMISSION_KEYS.VISITS_DELETE) ||
+        actor.permissions.includes(PERMISSION_KEYS.VISITS_PERMANENT_DELETE);
+      if (!canSeeTrash) {
+        throw new ForbiddenException('You do not have permission to view deleted site visits.');
+      }
+    } else if (!actor.permissions.includes(PERMISSION_KEYS.VISITS_READ_ALL)) {
+      throw new ForbiddenException('You do not have permission to view all site visits.');
     }
     return this.visitsService.listAll(query);
   }
@@ -160,5 +164,11 @@ export class VisitsController {
   @RequirePermissions(PERMISSION_KEYS.VISITS_RESTORE)
   restore(@Param('id') id: string, @CurrentUser() actor: AuthenticatedRequestUser) {
     return this.visitsService.restore(id, actor);
+  }
+
+  @Delete(':id/permanent')
+  @RequirePermissions(PERMISSION_KEYS.VISITS_PERMANENT_DELETE)
+  permanentDelete(@Param('id') id: string, @CurrentUser() actor: AuthenticatedRequestUser) {
+    return this.visitsService.permanentDelete(id, actor);
   }
 }

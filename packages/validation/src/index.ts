@@ -345,9 +345,12 @@ export const projectFilterSchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 
-export const softDeleteSchema = z.object({
-  reason: z.string().trim().max(500).optional(),
-});
+export const softDeleteSchema = z.preprocess(
+  (v) => (v === undefined || v === null ? {} : v),
+  z.object({
+    reason: z.string().trim().max(500).optional(),
+  }),
+);
 
 export const renameProjectStepSchema = z.object({
   title: z

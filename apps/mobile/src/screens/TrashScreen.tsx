@@ -1,46 +1,83 @@
 import React, { useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PERMISSION_KEYS } from '@repo/shared-types';
 import { formatAddisAbabaDateTime } from '@repo/validation';
 import { ApiClientError } from '@repo/api-client';
 import {
+  Avatar,
   Badge,
   Button,
   Card,
   Chip,
   IconBox,
+  ModalDialog,
   NoticeBanner,
   PagerBar,
-  ResponsiveContainer,
   ResponsiveGrid,
   ResponsiveScrollBody,
   SearchBar,
   StateNotice,
 } from '../components/ui';
 import { apiClient } from '../lib/api';
-import { hasPermission, useAuthStore } from '../store/authStore';
+import { hasAnyPermission, hasPermission, useAuthStore } from '../store/authStore';
 import { useDebouncedValue, useResponsiveLayout } from '../theme/responsive';
 import { colors, radii, spacing } from '../theme/tokens';
 
-type TrashTab = 'projects' | 'steps' | 'visits';
+type TrashTab = 'users' | 'projects' | 'steps' | 'visits';
+
+type PermanentTarget =
+  | { kind: 'user'; id: string; label: string }
+  | { kind: 'project'; id: string; label: string }
+  | { kind: 'step'; projectId: string; id: string; label: string }
+  | { kind: 'visit'; id: string; label: string };
 
 export function TrashScreen() {
   const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
-  const { twoColWhenTablet, sectionGap } = useResponsiveLayout();
+  const { twoColWhenTablet } = useResponsiveLayout();
+  const tabletCardFlex = twoColWhenTablet > 1 ? { flex: 1 } : undefined;
+
+  const canRestoreUsers = hasPermission(user, PERMISSION_KEYS.USERS_RESTORE);
+  const canPermanentUsers = hasPermission(user, PERMISSION_KEYS.USERS_PERMANENT_DELETE);
+  const canSeeUsersTrash = canRestoreUsers || canPermanentUsers;
 
   const canRestoreProjects = hasPermission(user, PERMISSION_KEYS.PROJECTS_RESTORE);
-  const canRestoreVisits = hasPermission(user, PERMISSION_KEYS.VISITS_RESTORE);
+  const canPermanentProjects = hasPermission(user, PERMISSION_KEYS.PROJECTS_PERMANENT_DELETE);
+  const canSeeProjectsTrash = hasAnyPermission(user, [
+    PERMISSION_KEYS.PROJECTS_RESTORE,
+    PERMISSION_KEYS.PROJECTS_PERMANENT_DELETE,
+  ]);
 
-  const defaultTab: TrashTab = canRestoreProjects ? 'projects' : 'visits';
+  const canRestoreVisits = hasPermission(user, PERMISSION_KEYS.VISITS_RESTORE);
+  const canPermanentVisits = hasPermission(user, PERMISSION_KEYS.VISITS_PERMANENT_DELETE);
+  const canSeeVisitsTrash = canRestoreVisits || canPermanentVisits;
+
+  const defaultTab: TrashTab = canSeeUsersTrash
+    ? 'users'
+    : canSeeProjectsTrash
+      ? 'projects'
+      : 'visits';
   const [activeTab, setActiveTab] = useState<TrashTab>(defaultTab);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, 300);
   const [page, setPage] = useState(1);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmPermanent, setConfirmPermanent] = useState<PermanentTarget | null>(null);
   const [feedback, setFeedback] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+
+  const usersTrashQuery = useQuery({
+    queryKey: ['users', 'trash', { search: debouncedSearch, page }],
+    queryFn: () =>
+      apiClient.users.list({
+        search: debouncedSearch.trim() || undefined,
+        deletedOnly: true,
+        page,
+        pageSize: 15,
+      }),
+    enabled: canSeeUsersTrash && activeTab === 'users',
+  });
 
   const projectsTrashQuery = useQuery({
     queryKey: ['projects', 'trash', { search: debouncedSearch, page }],
@@ -51,7 +88,7 @@ export function TrashScreen() {
         page,
         pageSize: 15,
       }),
-    enabled: canRestoreProjects && activeTab === 'projects',
+    enabled: canSeeProjectsTrash && activeTab === 'projects',
   });
 
   const stepsTrashQuery = useQuery({
@@ -62,7 +99,7 @@ export function TrashScreen() {
         page,
         pageSize: 15,
       }),
-    enabled: canRestoreProjects && activeTab === 'steps',
+    enabled: canSeeProjectsTrash && activeTab === 'steps',
   });
 
   const visitsTrashQuery = useQuery({
@@ -74,8 +111,28 @@ export function TrashScreen() {
         page,
         pageSize: 15,
       }),
-    enabled: canRestoreVisits && activeTab === 'visits',
+    enabled: canSeeVisitsTrash && activeTab === 'visits',
   });
+
+  async function handleRestoreUser(id: string, fullName: string) {
+    setBusyId(id);
+    setFeedback(null);
+    try {
+      await apiClient.users.restore(id);
+      setFeedback({ kind: 'success', text: `Restored user ${fullName} to active accounts.` });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['users'] }),
+        queryClient.invalidateQueries({ queryKey: ['auditLogs'] }),
+      ]);
+    } catch (error) {
+      setFeedback({
+        kind: 'error',
+        text: error instanceof ApiClientError ? error.message : 'Failed to restore user.',
+      });
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   async function handleRestoreProject(id: string, code: string) {
     setBusyId(id);
@@ -138,72 +195,67 @@ export function TrashScreen() {
     }
   }
 
+  async function handlePermanentDelete() {
+    if (!confirmPermanent) return;
+    const target = confirmPermanent;
+    setBusyId(target.id);
+    setFeedback(null);
+    try {
+      if (target.kind === 'user') {
+        await apiClient.users.permanentDelete(target.id);
+        setFeedback({ kind: 'success', text: `Permanently deleted user ${target.label}.` });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['users'] }),
+          queryClient.invalidateQueries({ queryKey: ['auditLogs'] }),
+        ]);
+      } else if (target.kind === 'project') {
+        await apiClient.projects.permanentDelete(target.id);
+        setFeedback({ kind: 'success', text: `Permanently deleted project ${target.label}.` });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['projects'] }),
+          queryClient.invalidateQueries({ queryKey: ['auditLogs'] }),
+        ]);
+      } else if (target.kind === 'step') {
+        await apiClient.projects.permanentDeleteStep(target.projectId, target.id);
+        setFeedback({ kind: 'success', text: `Permanently deleted step "${target.label}".` });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['projects'] }),
+          queryClient.invalidateQueries({ queryKey: ['auditLogs'] }),
+        ]);
+      } else {
+        await apiClient.visits.permanentDelete(target.id);
+        setFeedback({ kind: 'success', text: `Permanently deleted visit ${target.label}.` });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['visits'] }),
+          queryClient.invalidateQueries({ queryKey: ['projects'] }),
+          queryClient.invalidateQueries({ queryKey: ['auditLogs'] }),
+        ]);
+      }
+      setConfirmPermanent(null);
+    } catch (error) {
+      setConfirmPermanent(null);
+      setFeedback({
+        kind: 'error',
+        text: error instanceof ApiClientError ? error.message : 'Permanent delete failed.',
+      });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   const activeQuery =
-    activeTab === 'projects'
-      ? projectsTrashQuery
-      : activeTab === 'steps'
-        ? stepsTrashQuery
-        : visitsTrashQuery;
+    activeTab === 'users'
+      ? usersTrashQuery
+      : activeTab === 'projects'
+        ? projectsTrashQuery
+        : activeTab === 'steps'
+          ? stepsTrashQuery
+          : visitsTrashQuery;
 
   const totalPages = activeQuery.data?.totalPages ?? 1;
 
   return (
     <View style={styles.root}>
-      <ResponsiveContainer style={{ paddingTop: sectionGap, gap: spacing.sm }}>
-        <SearchBar
-          value={search}
-          onChangeText={(v) => {
-            setSearch(v);
-            setPage(1);
-          }}
-          placeholder="Search ticket, project code, permit, or site..."
-        />
-
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          {canRestoreProjects ? (
-            <>
-              <Chip
-                label="Projects"
-                icon="domain"
-                selected={activeTab === 'projects'}
-                onPress={() => {
-                  setActiveTab('projects');
-                  setPage(1);
-                }}
-              />
-              <Chip
-                label="Project Steps"
-                icon="format-list-numbered"
-                selected={activeTab === 'steps'}
-                onPress={() => {
-                  setActiveTab('steps');
-                  setPage(1);
-                }}
-              />
-            </>
-          ) : null}
-          {canRestoreVisits ? (
-            <Chip
-              label="Site Visits"
-              icon="engineering"
-              selected={activeTab === 'visits'}
-              onPress={() => {
-                setActiveTab('visits');
-                setPage(1);
-              }}
-            />
-          ) : null}
-        </ScrollView>
-
-        {feedback ? (
-          <NoticeBanner
-            variant={feedback.kind === 'success' ? 'success' : 'error'}
-            icon={feedback.kind === 'success' ? 'check-circle' : 'error-outline'}
-            message={feedback.text}
-          />
-        ) : null}
-      </ResponsiveContainer>
-
       <ResponsiveScrollBody
         refreshControl={
           <RefreshControl
@@ -212,6 +264,71 @@ export function TrashScreen() {
           />
         }
       >
+        <View style={{ gap: spacing.sm }}>
+          <SearchBar
+            value={search}
+            onChangeText={(v) => {
+              setSearch(v);
+              setPage(1);
+            }}
+            placeholder="Search employee, ticket, project code, permit, or site..."
+          />
+
+          <View style={styles.chipWrap}>
+            {canSeeUsersTrash ? (
+              <Chip
+                label="Employees"
+                icon="group"
+                selected={activeTab === 'users'}
+                onPress={() => {
+                  setActiveTab('users');
+                  setPage(1);
+                }}
+              />
+            ) : null}
+            {canSeeProjectsTrash ? (
+              <>
+                <Chip
+                  label="Projects"
+                  icon="domain"
+                  selected={activeTab === 'projects'}
+                  onPress={() => {
+                    setActiveTab('projects');
+                    setPage(1);
+                  }}
+                />
+                <Chip
+                  label="Project Steps"
+                  icon="format-list-numbered"
+                  selected={activeTab === 'steps'}
+                  onPress={() => {
+                    setActiveTab('steps');
+                    setPage(1);
+                  }}
+                />
+              </>
+            ) : null}
+            {canSeeVisitsTrash ? (
+              <Chip
+                label="Site Visits"
+                icon="engineering"
+                selected={activeTab === 'visits'}
+                onPress={() => {
+                  setActiveTab('visits');
+                  setPage(1);
+                }}
+              />
+            ) : null}
+          </View>
+
+          {feedback ? (
+            <NoticeBanner
+              variant={feedback.kind === 'success' ? 'success' : 'error'}
+              icon={feedback.kind === 'success' ? 'check-circle' : 'error-outline'}
+              message={feedback.text}
+            />
+          ) : null}
+        </View>
         {activeQuery.isLoading ? (
           <StateNotice kind="loading" message="Loading Trash..." />
         ) : activeQuery.isError ? (
@@ -220,13 +337,78 @@ export function TrashScreen() {
             message="Failed to load deleted items."
             onRetry={() => void activeQuery.refetch()}
           />
+        ) : activeTab === 'users' ? (
+          (usersTrashQuery.data?.items.length ?? 0) === 0 ? (
+            <StateNotice kind="empty" message="No soft-deleted employees in Trash." />
+          ) : (
+            <ResponsiveGrid columns={twoColWhenTablet}>
+              {(usersTrashQuery.data?.items ?? []).map((u) => (
+                <Card key={u.id} style={[tabletCardFlex, { gap: spacing.sm }]}>
+                  <View style={styles.rowBetween}>
+                    <View style={styles.leftRow}>
+                      <Avatar name={u.fullName} size="md" variant="accent" />
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={styles.title} numberOfLines={1}>
+                          {u.fullName}
+                        </Text>
+                        <Text style={styles.sub} numberOfLines={1}>
+                          {[u.email, u.phoneE164].filter(Boolean).join(' · ') || 'No contact'}
+                        </Text>
+                      </View>
+                    </View>
+                    <Badge label="Deleted" variant="error" />
+                  </View>
+
+                  <View style={styles.metaBox}>
+                    <Text style={styles.metaText}>
+                      Deleted by {u.deletedByName ?? 'Admin'} ·{' '}
+                      {u.deletedAt ? formatAddisAbabaDateTime(u.deletedAt, 'am') : ''}
+                    </Text>
+                    {u.deleteReason ? (
+                      <Text style={styles.reasonText}>Reason: {u.deleteReason}</Text>
+                    ) : null}
+                    <Text style={styles.metaText}>
+                      Visits &amp; projects created by this employee remain preserved.
+                    </Text>
+                  </View>
+
+                  <View style={styles.actionRow}>
+                    {canRestoreUsers ? (
+                      <Button
+                        label="Restore"
+                        icon="restore-from-trash"
+                        variant="accent"
+                        compact
+                        style={{ flex: 1 }}
+                        loading={busyId === u.id}
+                        onPress={() => void handleRestoreUser(u.id, u.fullName)}
+                      />
+                    ) : null}
+                    {canPermanentUsers ? (
+                      <Button
+                        label="Delete Forever"
+                        icon="delete-forever"
+                        variant="destructive"
+                        compact
+                        style={{ flex: 1 }}
+                        loading={busyId === u.id}
+                        onPress={() =>
+                          setConfirmPermanent({ kind: 'user', id: u.id, label: u.fullName })
+                        }
+                      />
+                    ) : null}
+                  </View>
+                </Card>
+              ))}
+            </ResponsiveGrid>
+          )
         ) : activeTab === 'projects' ? (
           (projectsTrashQuery.data?.items.length ?? 0) === 0 ? (
             <StateNotice kind="empty" message="No soft-deleted projects in Trash." />
           ) : (
             <ResponsiveGrid columns={twoColWhenTablet}>
               {(projectsTrashQuery.data?.items ?? []).map((proj) => (
-                <Card key={proj.id} style={{ flex: 1, gap: spacing.sm }}>
+                <Card key={proj.id} style={[tabletCardFlex, { gap: spacing.sm }]}>
                   <View style={styles.rowBetween}>
                     <View style={styles.leftRow}>
                       <IconBox icon="domain-disabled" tone="warning" size="sm" />
@@ -252,14 +434,36 @@ export function TrashScreen() {
                     ) : null}
                   </View>
 
-                  <Button
-                    label="Restore Project"
-                    icon="restore-from-trash"
-                    variant="accent"
-                    compact
-                    loading={busyId === proj.id}
-                    onPress={() => void handleRestoreProject(proj.id, proj.projectCode)}
-                  />
+                  <View style={styles.actionRow}>
+                    {canRestoreProjects ? (
+                      <Button
+                        label="Restore"
+                        icon="restore-from-trash"
+                        variant="accent"
+                        compact
+                        style={{ flex: 1 }}
+                        loading={busyId === proj.id}
+                        onPress={() => void handleRestoreProject(proj.id, proj.projectCode)}
+                      />
+                    ) : null}
+                    {canPermanentProjects ? (
+                      <Button
+                        label="Delete Forever"
+                        icon="delete-forever"
+                        variant="destructive"
+                        compact
+                        style={{ flex: 1 }}
+                        loading={busyId === proj.id}
+                        onPress={() =>
+                          setConfirmPermanent({
+                            kind: 'project',
+                            id: proj.id,
+                            label: proj.projectCode,
+                          })
+                        }
+                      />
+                    ) : null}
+                  </View>
                 </Card>
               ))}
             </ResponsiveGrid>
@@ -270,7 +474,7 @@ export function TrashScreen() {
           ) : (
             <ResponsiveGrid columns={twoColWhenTablet}>
               {(stepsTrashQuery.data?.items ?? []).map((step) => (
-                <Card key={step.id} style={{ flex: 1, gap: spacing.sm }}>
+                <Card key={step.id} style={[tabletCardFlex, { gap: spacing.sm }]}>
                   <View style={styles.rowBetween}>
                     <View style={styles.leftRow}>
                       <IconBox icon="layers-clear" tone="warning" size="sm" />
@@ -297,14 +501,37 @@ export function TrashScreen() {
                     ) : null}
                   </View>
 
-                  <Button
-                    label="Restore Step"
-                    icon="restore"
-                    variant="accent"
-                    compact
-                    loading={busyId === step.id}
-                    onPress={() => void handleRestoreStep(step.projectId, step.id, step.title)}
-                  />
+                  <View style={styles.actionRow}>
+                    {canRestoreProjects ? (
+                      <Button
+                        label="Restore"
+                        icon="restore"
+                        variant="accent"
+                        compact
+                        style={{ flex: 1 }}
+                        loading={busyId === step.id}
+                        onPress={() => void handleRestoreStep(step.projectId, step.id, step.title)}
+                      />
+                    ) : null}
+                    {canPermanentProjects ? (
+                      <Button
+                        label="Delete Forever"
+                        icon="delete-forever"
+                        variant="destructive"
+                        compact
+                        style={{ flex: 1 }}
+                        loading={busyId === step.id}
+                        onPress={() =>
+                          setConfirmPermanent({
+                            kind: 'step',
+                            projectId: step.projectId,
+                            id: step.id,
+                            label: step.title,
+                          })
+                        }
+                      />
+                    ) : null}
+                  </View>
                 </Card>
               ))}
             </ResponsiveGrid>
@@ -314,7 +541,7 @@ export function TrashScreen() {
         ) : (
           <ResponsiveGrid columns={twoColWhenTablet}>
             {(visitsTrashQuery.data?.items ?? []).map((visit) => (
-              <Card key={visit.id} style={{ flex: 1, gap: spacing.sm }}>
+              <Card key={visit.id} style={[tabletCardFlex, { gap: spacing.sm }]}>
                 <View style={styles.rowBetween}>
                   <View style={styles.leftRow}>
                     <IconBox icon="delete-sweep" tone="warning" size="sm" />
@@ -346,14 +573,36 @@ export function TrashScreen() {
                   ) : null}
                 </View>
 
-                <Button
-                  label="Restore Visit Report"
-                  icon="restore-from-trash"
-                  variant="accent"
-                  compact
-                  loading={busyId === visit.id}
-                  onPress={() => void handleRestoreVisit(visit.id, visit.ticketNumber)}
-                />
+                <View style={styles.actionRow}>
+                  {canRestoreVisits ? (
+                    <Button
+                      label="Restore"
+                      icon="restore-from-trash"
+                      variant="accent"
+                      compact
+                      style={{ flex: 1 }}
+                      loading={busyId === visit.id}
+                      onPress={() => void handleRestoreVisit(visit.id, visit.ticketNumber)}
+                    />
+                  ) : null}
+                  {canPermanentVisits ? (
+                    <Button
+                      label="Delete Forever"
+                      icon="delete-forever"
+                      variant="destructive"
+                      compact
+                      style={{ flex: 1 }}
+                      loading={busyId === visit.id}
+                      onPress={() =>
+                        setConfirmPermanent({
+                          kind: 'visit',
+                          id: visit.id,
+                          label: visit.ticketNumber,
+                        })
+                      }
+                    />
+                  ) : null}
+                </View>
               </Card>
             ))}
           </ResponsiveGrid>
@@ -368,13 +617,48 @@ export function TrashScreen() {
           />
         ) : null}
       </ResponsiveScrollBody>
+
+      <ModalDialog
+        visible={confirmPermanent !== null}
+        title={`Permanently Delete ${confirmPermanent?.label ?? ''}?`}
+        titleColor={colors.error}
+        subtitle="This action permanently deletes the record from the database and cannot be undone."
+        onClose={() => {
+          if (!busyId) setConfirmPermanent(null);
+        }}
+        footer={
+          <>
+            <Button
+              label="Cancel"
+              variant="secondary"
+              compact
+              disabled={Boolean(busyId)}
+              onPress={() => setConfirmPermanent(null)}
+            />
+            <Button
+              label="Delete Forever"
+              icon="delete-forever"
+              variant="destructive"
+              compact
+              loading={Boolean(busyId)}
+              onPress={() => void handlePermanentDelete()}
+            />
+          </>
+        }
+      >
+        <NoticeBanner
+          variant="error"
+          icon="warning-amber"
+          message="Are you sure? Once deleted forever, this item cannot be restored from Trash."
+        />
+      </ModalDialog>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  chips: { gap: spacing.xs, paddingVertical: 2 },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   leftRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
   title: { fontSize: 15, fontWeight: '700', color: colors.onSurface },
@@ -390,4 +674,5 @@ const styles = StyleSheet.create({
   inlineRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   metaText: { fontSize: 12, color: colors.onSurfaceVariant },
   reasonText: { fontSize: 12, fontWeight: '600', color: colors.error },
+  actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
 });

@@ -28,10 +28,15 @@ model User {
   passwordHash       String
   active             Boolean  @default(true)
   mustChangePassword Boolean  @default(true)
-  tokenVersion       Int      @default(0)
-  createdAt          DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime @updatedAt @db.Timestamptz(3)
+  tokenVersion       Int       @default(0)
+  deletedAt          DateTime? @db.Timestamptz(3)
+  deletedById        String?
+  deleteReason       String?
+  createdAt          DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(3)
 
+  deletedBy          User?             @relation("UserDeleter", fields: [deletedById], references: [id], onDelete: SetNull)
+  deletedUsers       User[]            @relation("UserDeleter")
   userRoles          UserRole[]
   refreshSessions    RefreshSession[]
   siteVisitReports   SiteVisitReport[] @relation("EmployeeVisits")
@@ -45,6 +50,7 @@ model User {
   deletedVisits       SiteVisitReport[] @relation("VisitDeleter")
 
   @@index([active])
+  @@index([deletedAt, createdAt])
 }
 
 model Role {

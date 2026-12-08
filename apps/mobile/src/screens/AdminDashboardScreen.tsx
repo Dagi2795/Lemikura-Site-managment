@@ -42,6 +42,7 @@ export function AdminDashboardScreen({
 }) {
   const user = useAuthStore((s) => s.user);
   const { isCompact, isTablet, twoColWhenTablet, scaleSize } = useResponsiveLayout();
+  const tabletCardFlex = twoColWhenTablet > 1 ? { flex: 1 } : undefined;
   const [search, setSearch] = useState('');
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [exportStatus, setExportStatus] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
@@ -242,12 +243,12 @@ export function AdminDashboardScreen({
                     <Pressable
                       key={emp.employeeId}
                       disabled={!visit}
-                      style={{ flex: 1 }}
+                      style={tabletCardFlex}
                       onPress={() =>
                         visit ? navigation.navigate('VisitDetail', { visitId: visit.id }) : undefined
                       }
                     >
-                      <Card accentBorder={emp.status === 'on_site'} style={{ flex: 1, gap: 6 }}>
+                      <Card accentBorder={emp.status === 'on_site'} style={[tabletCardFlex, { gap: 6 }]}>
                         <View style={styles.rowBetween}>
                           <View style={styles.rowGap}>
                             <Avatar name={emp.fullName} size="sm" variant={emp.status === 'on_site' ? 'accent' : 'soft'} />
@@ -387,10 +388,10 @@ export function AdminDashboardScreen({
                 {(activeQuery.data?.items ?? []).map((visit) => (
                   <Pressable
                     key={visit.id}
-                    style={{ flex: 1 }}
+                    style={tabletCardFlex}
                     onPress={() => navigation.navigate('VisitDetail', { visitId: visit.id })}
                   >
-                    <Card style={{ flex: 1, gap: 6 }}>
+                    <Card style={[tabletCardFlex, { gap: 6 }]}>
                       <View style={styles.rowBetween}>
                         <View style={styles.rowGap}>
                           <Avatar name={visit.employeeName} size="sm" variant="soft" />

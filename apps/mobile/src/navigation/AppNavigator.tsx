@@ -36,30 +36,30 @@ const Tab = createBottomTabNavigator();
 
 function useTabBarScreenOptions() {
   const insets = useSafeAreaInsets();
-  const { isCompact, isTablet } = useResponsiveLayout();
+  const { isCompact, isTablet, isLargeTablet } = useResponsiveLayout();
   const bottomPad = Math.max(insets.bottom, 8);
 
   return {
     headerShown: false,
+    tabBarAllowFontScaling: false,
     tabBarActiveTintColor: colors.primary,
     tabBarInactiveTintColor: colors.onSurfaceVariant,
-    tabBarLabelPosition: (isTablet ? 'beside-icon' : 'below-icon') as 'beside-icon' | 'below-icon',
+    tabBarLabelPosition: (isLargeTablet ? 'beside-icon' : 'below-icon') as 'beside-icon' | 'below-icon',
     tabBarLabelStyle: {
-      fontSize: isCompact ? 9.5 : isTablet ? 13 : 10.5,
+      fontSize: isCompact ? 10 : isLargeTablet ? 13 : isTablet ? 12 : 11,
       fontWeight: '600' as const,
-      marginTop: isTablet ? 0 : 2,
+      marginTop: isLargeTablet ? 0 : 2,
     },
-    tabBarItemStyle: isTablet ? { maxWidth: 170 } : undefined,
+    tabBarItemStyle: { paddingHorizontal: isTablet ? 6 : 2 },
     tabBarStyle: {
       backgroundColor: colors.surfaceLowest,
       borderTopColor: colors.outlineVariant,
       borderTopWidth: 1,
-      height: (isTablet ? 62 : 60) + bottomPad,
+      height: (isLargeTablet ? 64 : isTablet ? 66 : 62) + bottomPad,
       paddingTop: 7,
       paddingBottom: bottomPad,
-      paddingLeft: insets.left,
-      paddingRight: insets.right,
-      justifyContent: isTablet ? ('center' as const) : undefined,
+      paddingLeft: Math.max(insets.left, 4),
+      paddingRight: Math.max(insets.right, 4),
     },
   };
 }
@@ -122,9 +122,17 @@ function AdminTabs() {
   const canProjects = hasPermission(user, PERMISSION_KEYS.PROJECTS_READ);
   const canManage = hasAnyPermission(user, [
     PERMISSION_KEYS.USERS_READ,
+    PERMISSION_KEYS.USERS_DELETE,
+    PERMISSION_KEYS.USERS_RESTORE,
+    PERMISSION_KEYS.USERS_PERMANENT_DELETE,
     PERMISSION_KEYS.ROLES_READ,
+    PERMISSION_KEYS.ROLES_DELETE,
     PERMISSION_KEYS.PERMISSIONS_READ,
     PERMISSION_KEYS.AUDIT_READ,
+    PERMISSION_KEYS.PROJECTS_RESTORE,
+    PERMISSION_KEYS.PROJECTS_PERMANENT_DELETE,
+    PERMISSION_KEYS.VISITS_RESTORE,
+    PERMISSION_KEYS.VISITS_PERMANENT_DELETE,
   ]);
   const canReports = hasAnyPermission(user, [
     PERMISSION_KEYS.VISITS_READ_ALL,
@@ -137,7 +145,7 @@ function AdminTabs() {
         name="DashboardTab"
         component={AdminDashboardScreen}
         options={{
-          title: 'Dashboard',
+          title: 'Home',
           tabBarIcon: ({ color, size }) => (
             <MaterialIcons name="dashboard" size={size} color={color} />
           ),
@@ -160,7 +168,7 @@ function AdminTabs() {
           name="SiteVisitsTab"
           component={LiveMonitoringScreen}
           options={{
-            title: 'Site Visits',
+            title: 'Visits',
             tabBarIcon: ({ color, size }) => (
               <MaterialIcons name="engineering" size={size} color={color} />
             ),
@@ -210,11 +218,17 @@ export function AppNavigator() {
   const isGovernanceUser = hasAnyPermission(user, [
     PERMISSION_KEYS.VISITS_MONITOR,
     PERMISSION_KEYS.USERS_READ,
+    PERMISSION_KEYS.USERS_DELETE,
+    PERMISSION_KEYS.USERS_RESTORE,
+    PERMISSION_KEYS.USERS_PERMANENT_DELETE,
     PERMISSION_KEYS.ROLES_READ,
+    PERMISSION_KEYS.ROLES_DELETE,
     PERMISSION_KEYS.AUDIT_READ,
     PERMISSION_KEYS.VISITS_READ_ALL,
     PERMISSION_KEYS.PROJECTS_RESTORE,
+    PERMISSION_KEYS.PROJECTS_PERMANENT_DELETE,
     PERMISSION_KEYS.VISITS_RESTORE,
+    PERMISSION_KEYS.VISITS_PERMANENT_DELETE,
   ]);
 
   return (

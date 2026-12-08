@@ -6,7 +6,6 @@ import {
   Badge,
   Card,
   IconBox,
-  NoticeBanner,
   ResponsiveGrid,
   ResponsiveScrollBody,
   SafeTopHeader,
@@ -25,6 +24,7 @@ export function ManagementHubScreen({
   const user = useAuthStore((s) => s.user);
   const primaryRole = user?.roles[0]?.name ?? 'Administrator';
   const { twoColWhenTablet } = useResponsiveLayout();
+  const tabletCardFlex = twoColWhenTablet > 1 ? { flex: 1 } : undefined;
 
   const modules: {
     title: string;
@@ -73,12 +73,16 @@ export function ManagementHubScreen({
     },
     {
       title: 'Recycle Bin (Trash)',
-      subtitle: 'Restore soft-deleted projects, steps, and visit reports',
+      subtitle: 'Restore or permanently delete users, projects, steps, and reports',
       icon: 'restore-from-trash',
       route: 'Trash',
       visible: hasAnyPermission(user, [
+        PERMISSION_KEYS.USERS_RESTORE,
+        PERMISSION_KEYS.USERS_PERMANENT_DELETE,
         PERMISSION_KEYS.PROJECTS_RESTORE,
+        PERMISSION_KEYS.PROJECTS_PERMANENT_DELETE,
         PERMISSION_KEYS.VISITS_RESTORE,
+        PERMISSION_KEYS.VISITS_PERMANENT_DELETE,
       ]),
       tone: 'error',
       tag: 'Recovery',
@@ -116,10 +120,10 @@ export function ManagementHubScreen({
           {visibleModules.map((mod) => (
             <Pressable
               key={mod.route}
-              style={{ flex: 1 }}
+              style={tabletCardFlex}
               onPress={() => navigation.navigate(mod.route)}
             >
-              <Card style={[styles.moduleCard, { flex: 1 }]}>
+              <Card style={[styles.moduleCard, tabletCardFlex]}>
                 <View style={styles.moduleLeft}>
                   <IconBox icon={mod.icon} tone={mod.tone} size="lg" />
                   <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
@@ -137,13 +141,6 @@ export function ManagementHubScreen({
             </Pressable>
           ))}
         </ResponsiveGrid>
-
-        <NoticeBanner
-          variant="warning"
-          icon="shield"
-          title="Super Admin Role Protected"
-          message="System-level Super Admin permissions cannot be disabled or deleted to prevent administrative lockout."
-        />
       </ResponsiveScrollBody>
     </View>
   );

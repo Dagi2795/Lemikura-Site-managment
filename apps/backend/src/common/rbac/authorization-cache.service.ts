@@ -55,7 +55,7 @@ export class AuthorizationCacheService {
       },
     });
 
-    if (!user) {
+    if (!user || user.deletedAt) {
       this.cache.delete(userId);
       return null;
     }

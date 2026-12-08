@@ -32,14 +32,17 @@ export class UsersService {
   async list(params: {
     search?: string;
     active?: boolean;
+    deletedOnly?: boolean;
     page?: number;
     pageSize?: number;
   }): Promise<PaginatedResponse<UserListItemDto>> {
     const page = params.page ?? 1;
     const pageSize = params.pageSize ?? 20;
-    const where: Prisma.UserWhereInput = {};
+    const where: Prisma.UserWhereInput = {
+      deletedAt: params.deletedOnly ? { not: null } : null,
+    };
 
-    if (params.active !== undefined) {
+    if (!params.deletedOnly && params.active !== undefined) {
       where.active = params.active;
     }
     if (params.search?.trim()) {
@@ -57,8 +60,9 @@ export class UsersService {
         where,
         include: {
           userRoles: { include: { role: true } },
+          deletedBy: { select: { fullName: true } },
         },
-        orderBy: { createdAt: 'desc' },
+        orderBy: params.deletedOnly ? { deletedAt: 'desc' } : { createdAt: 'desc' },
         skip: (page - 1) * pageSize,
         take: pageSize,
       }),
@@ -76,7 +80,10 @@ export class UsersService {
   async getById(id: string): Promise<UserListItemDto> {
     const user = await this.prisma.user.findUnique({
       where: { id },
-      include: { userRoles: { include: { role: true } } },
+      include: {
+        userRoles: { include: { role: true } },
+        deletedBy: { select: { fullName: true } },
+      },
     });
     if (!user) {
       throw new NotFoundException('User not found.');
@@ -143,7 +150,10 @@ export class UsersService {
           create: uniqueRoleIds.map((roleId) => ({ roleId })),
         },
       },
-      include: { userRoles: { include: { role: true } } },
+      include: {
+        userRoles: { include: { role: true } },
+        deletedBy: { select: { fullName: true } },
+      },
     });
 
     await this.auditService.record({
@@ -279,7 +289,10 @@ export class UsersService {
           ...(input.active !== undefined ? { active: input.active } : {}),
           ...(shouldRevokeSessions ? { tokenVersion: { increment: 1 } } : {}),
         },
-        include: { userRoles: { include: { role: true } } },
+        include: {
+          userRoles: { include: { role: true } },
+          deletedBy: { select: { fullName: true } },
+        },
       });
     });
 
@@ -351,10 +364,179 @@ export class UsersService {
     };
   }
 
+  async softDelete(
+    id: string,
+    reason: string | undefined,
+    actor: AuthenticatedRequestUser,
+  ): Promise<UserListItemDto> {
+    if (id === actor.id) {
+      throw new BadRequestException('You cannot move your own account to Trash.');
+    }
+
+    const existing = await this.prisma.user.findUnique({
+      where: { id },
+      include: { userRoles: { include: { role: true } } },
+    });
+    if (!existing || existing.deletedAt) {
+      throw new NotFoundException('User not found.');
+    }
+
+    const existingIsSuperAdmin = existing.userRoles.some(
+      (ur) => ur.role.name === SYSTEM_ROLE_NAMES.SUPER_ADMIN,
+    );
+    if (existingIsSuperAdmin) {
+      const activeSuperAdmins = await this.countActiveSuperAdmins();
+      if (activeSuperAdmins <= 1) {
+        throw new BadRequestException('Cannot delete the last active Super Admin.');
+      }
+    }
+
+    const now = new Date();
+    const cleanReason = reason?.trim() || null;
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.refreshSession.updateMany({
+        where: { userId: id, revokedAt: null },
+        data: { revokedAt: now },
+      });
+
+      return tx.user.update({
+        where: { id },
+        data: {
+          active: false,
+          deletedAt: now,
+          deletedById: actor.id,
+          deleteReason: cleanReason,
+          tokenVersion: { increment: 1 },
+        },
+        include: {
+          userRoles: { include: { role: true } },
+          deletedBy: { select: { fullName: true } },
+        },
+      });
+    });
+
+    this.authCache.invalidateUser(id);
+
+    await this.auditService.record({
+      actorId: actor.id,
+      action: 'USER_SOFT_DELETED',
+      targetType: 'User',
+      targetId: id,
+      reason: cleanReason ?? undefined,
+      metadata: {
+        fullName: existing.fullName,
+        email: existing.email,
+        phoneE164: existing.phoneE164,
+        visitsPreserved: true,
+      },
+    });
+
+    return this.toUserDto(updated);
+  }
+
+  async restore(id: string, actor: AuthenticatedRequestUser): Promise<UserListItemDto> {
+    const existing = await this.prisma.user.findUnique({
+      where: { id },
+      include: { userRoles: { include: { role: true } } },
+    });
+    if (!existing) {
+      throw new NotFoundException('User not found.');
+    }
+    if (!existing.deletedAt) {
+      throw new BadRequestException('User is not in Trash.');
+    }
+
+    const restored = await this.prisma.user.update({
+      where: { id },
+      data: {
+        deletedAt: null,
+        deletedById: null,
+        deleteReason: null,
+        active: true,
+      },
+      include: {
+        userRoles: { include: { role: true } },
+        deletedBy: { select: { fullName: true } },
+      },
+    });
+
+    this.authCache.invalidateUser(id);
+
+    await this.auditService.record({
+      actorId: actor.id,
+      action: 'USER_RESTORED',
+      targetType: 'User',
+      targetId: id,
+      metadata: { fullName: existing.fullName, email: existing.email },
+    });
+
+    return this.toUserDto(restored);
+  }
+
+  async permanentDelete(
+    id: string,
+    actor: AuthenticatedRequestUser,
+  ): Promise<{ deleted: true; id: string }> {
+    if (id === actor.id) {
+      throw new BadRequestException('You cannot permanently delete your own account.');
+    }
+
+    const existing = await this.prisma.user.findUnique({
+      where: { id },
+      include: {
+        userRoles: { include: { role: true } },
+        _count: {
+          select: {
+            siteVisitReports: true,
+            createdProjects: true,
+          },
+        },
+      },
+    });
+    if (!existing) {
+      throw new NotFoundException('User not found.');
+    }
+    if (!existing.deletedAt) {
+      throw new BadRequestException('Move user to Trash first before permanently deleting.');
+    }
+
+    const isSuperAdmin = existing.userRoles.some(
+      (ur) => ur.role.name === SYSTEM_ROLE_NAMES.SUPER_ADMIN,
+    );
+    if (isSuperAdmin) {
+      throw new ForbiddenException('Protected Super Admin accounts cannot be permanently deleted.');
+    }
+
+    if (existing._count.siteVisitReports > 0 || existing._count.createdProjects > 0) {
+      throw new ConflictException(
+        `Cannot permanently delete "${existing.fullName}" because ${existing._count.siteVisitReports} site visit(s) and ${existing._count.createdProjects} project(s) reference this account for audit history. Leave this user in Trash so those records stay intact.`,
+      );
+    }
+
+    await this.prisma.user.delete({ where: { id } });
+    this.authCache.invalidateUser(id);
+
+    await this.auditService.record({
+      actorId: actor.id,
+      action: 'USER_PERMANENTLY_DELETED',
+      targetType: 'User',
+      targetId: id,
+      metadata: {
+        fullName: existing.fullName,
+        email: existing.email,
+        phoneE164: existing.phoneE164,
+      },
+    });
+
+    return { deleted: true, id };
+  }
+
   private async countActiveSuperAdmins(): Promise<number> {
     return this.prisma.user.count({
       where: {
         active: true,
+        deletedAt: null,
         userRoles: {
           some: {
             role: {
@@ -374,6 +556,9 @@ export class UsersService {
     phoneE164: string | null;
     active: boolean;
     mustChangePassword: boolean;
+    deletedAt?: Date | null;
+    deletedBy?: { fullName: string } | null;
+    deleteReason?: string | null;
     createdAt: Date;
     updatedAt: Date;
     userRoles: Array<{
@@ -400,6 +585,9 @@ export class UsersService {
         isSystem: ur.role.isSystem,
         isActive: ur.role.isActive,
       })),
+      deletedAt: user.deletedAt ? user.deletedAt.toISOString() : null,
+      deletedByName: user.deletedBy?.fullName ?? null,
+      deleteReason: user.deleteReason ?? null,
       createdAt: user.createdAt.toISOString(),
       updatedAt: user.updatedAt.toISOString(),
     };

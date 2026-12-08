@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_SUB_CITY, PERMISSION_KEYS, type VisitStatus } from '@repo/shared-types';
@@ -14,7 +14,6 @@ import {
   ModalDialog,
   NoticeBanner,
   PagerBar,
-  ResponsiveContainer,
   ResponsiveGrid,
   ResponsiveScrollBody,
   SafeTopHeader,
@@ -44,7 +43,7 @@ export function ReportsHistoryScreen({
   const canSeeTrash =
     canReadAll &&
     hasAnyPermission(user, [PERMISSION_KEYS.VISITS_DELETE, PERMISSION_KEYS.VISITS_RESTORE]);
-  const { twoColWhenTablet, sectionGap } = useResponsiveLayout();
+  const { twoColWhenTablet } = useResponsiveLayout();
 
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, 300);
@@ -130,6 +129,7 @@ export function ReportsHistoryScreen({
 
   const items = query.data?.items ?? [];
   const totalPages = query.data?.totalPages ?? 1;
+  const tabletCardFlex = twoColWhenTablet > 1 ? { flex: 1 } : undefined;
 
   return (
     <View style={styles.root}>
@@ -150,21 +150,25 @@ export function ReportsHistoryScreen({
         }
       />
 
-      <ResponsiveContainer style={{ paddingTop: sectionGap, gap: spacing.sm }}>
-        <SearchBar
-          value={search}
-          onChangeText={(v) => {
-            setSearch(v);
-            setPage(1);
-          }}
-          placeholder="Search ticket (LK-TKT-...), employee, permit, woreda, or site..."
-        />
+      <ResponsiveScrollBody
+        refreshControl={
+          <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
+        }
+      >
+        <View style={{ gap: spacing.sm }}>
+          <SearchBar
+            value={search}
+            onChangeText={(v) => {
+              setSearch(v);
+              setPage(1);
+            }}
+            placeholder="Search ticket (LK-TKT-...), employee, permit, woreda, or site..."
+          />
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {canSeeTrash ? (
-            <>
+            <View style={styles.chipWrap}>
               <Chip
-                label="Active"
+                label="Active Reports"
                 icon="summarize"
                 selected={!deletedOnly}
                 onPress={() => {
@@ -173,7 +177,7 @@ export function ReportsHistoryScreen({
                 }}
               />
               <Chip
-                label="Trash"
+                label="Trash (Deleted)"
                 icon="delete-outline"
                 selected={deletedOnly}
                 onPress={() => {
@@ -181,10 +185,11 @@ export function ReportsHistoryScreen({
                   setPage(1);
                 }}
               />
-            </>
+            </View>
           ) : null}
+
           {!deletedOnly ? (
-            <>
+            <View style={styles.chipWrap}>
               <Chip
                 label="All Status"
                 icon="list-alt"
@@ -194,24 +199,24 @@ export function ReportsHistoryScreen({
                   setPage(1);
                 }}
               />
-          <Chip
-            label="Completed"
-            icon="check-circle-outline"
-            selected={status === 'completed'}
-            onPress={() => {
-              setStatus('completed');
-              setPage(1);
-            }}
-          />
-          <Chip
-            label="In Progress"
-            icon="timelapse"
-            selected={status === 'in_progress'}
-            onPress={() => {
-              setStatus('in_progress');
-              setPage(1);
-            }}
-          />
+              <Chip
+                label="Completed"
+                icon="check-circle-outline"
+                selected={status === 'completed'}
+                onPress={() => {
+                  setStatus('completed');
+                  setPage(1);
+                }}
+              />
+              <Chip
+                label="In Progress"
+                icon="timelapse"
+                selected={status === 'in_progress'}
+                onPress={() => {
+                  setStatus('in_progress');
+                  setPage(1);
+                }}
+              />
               <Chip
                 label="Cancelled"
                 icon="cancel"
@@ -221,24 +226,18 @@ export function ReportsHistoryScreen({
                   setPage(1);
                 }}
               />
-            </>
+            </View>
           ) : null}
-        </ScrollView>
 
-        {exportFeedback ? (
-          <NoticeBanner
-            variant={exportFeedback.kind === 'success' ? 'success' : 'error'}
-            icon={exportFeedback.kind === 'success' ? 'check-circle' : 'error-outline'}
-            message={exportFeedback.text}
-          />
-        ) : null}
-      </ResponsiveContainer>
+          {exportFeedback ? (
+            <NoticeBanner
+              variant={exportFeedback.kind === 'success' ? 'success' : 'error'}
+              icon={exportFeedback.kind === 'success' ? 'check-circle' : 'error-outline'}
+              message={exportFeedback.text}
+            />
+          ) : null}
+        </View>
 
-      <ResponsiveScrollBody
-        refreshControl={
-          <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
-        }
-      >
         {query.isLoading ? (
           <StateNotice kind="loading" message="Loading site visit reports..." />
         ) : query.isError ? (
@@ -251,42 +250,64 @@ export function ReportsHistoryScreen({
               {items.map((visit) => (
                 <Pressable
                   key={visit.id}
-                  style={{ flex: 1 }}
+                  style={tabletCardFlex}
                   onPress={() => navigation.navigate('VisitDetail', { visitId: visit.id })}
                 >
                   <Card
                     accentBorder={visit.status === 'in_progress'}
-                    style={{ flex: 1, gap: spacing.sm }}
+                    style={[tabletCardFlex, { gap: 10 }]}
                   >
                     <View style={styles.rowBetween}>
-                      <View style={styles.personRow}>
-                        <Avatar
-                          name={visit.employeeName}
-                          size="sm"
-                          variant={visit.status === 'in_progress' ? 'accent' : 'soft'}
-                        />
-                        <View style={{ flex: 1, minWidth: 0 }}>
-                          <Text style={styles.cardTitle} numberOfLines={1}>
-                            {visit.siteName}
-                          </Text>
-                          <Text style={styles.empText} numberOfLines={1}>
-                            {visit.employeeName}
-                          </Text>
-                        </View>
+                      <View style={styles.ticketPill}>
+                        <MaterialIcons name="confirmation-number" size={13} color={colors.secondary} />
+                        <Text style={styles.ticketText}>{visit.ticketNumber}</Text>
                       </View>
                       <VisitStatusBadge status={visit.status} />
                     </View>
 
-                    <View style={styles.metaStrip}>
-                      <View style={styles.metaItem}>
-                        <MaterialIcons name="confirmation-number" size={14} color={colors.secondary} />
-                        <Text style={styles.metaMono} numberOfLines={1}>
-                          {visit.ticketNumber} · {visit.permitNumber}
+                    <View style={styles.personRow}>
+                      <Avatar
+                        name={visit.employeeName}
+                        size="sm"
+                        variant={visit.status === 'in_progress' ? 'accent' : 'soft'}
+                      />
+                      <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                        <Text style={styles.cardTitle} numberOfLines={2}>
+                          {visit.siteName}
+                        </Text>
+                        <Text style={styles.empText} numberOfLines={1}>
+                          {visit.employeeName}
                         </Text>
                       </View>
-                      <View style={styles.metaItem}>
-                        <MaterialIcons name="place" size={14} color={colors.onSurfaceVariant} />
-                        <Text style={styles.metaText}>Woreda {visit.woreda}</Text>
+                      <MaterialIcons name="chevron-right" size={20} color={colors.outline} />
+                    </View>
+
+                    <View style={styles.metaBox}>
+                      <View style={styles.metaWrapRow}>
+                        <View style={styles.metaItem}>
+                          <MaterialIcons name="badge" size={14} color={colors.secondary} />
+                          <Text style={styles.metaMono}>{visit.permitNumber}</Text>
+                        </View>
+                        <View style={styles.metaItem}>
+                          <MaterialIcons name="place" size={14} color={colors.onSurfaceVariant} />
+                          <Text style={styles.metaText}>
+                            {visit.subCity}, Woreda {visit.woreda}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.metaFooterRow}>
+                        <View style={[styles.metaItem, { flex: 1, minWidth: 0 }]}>
+                          <MaterialIcons name="calendar-today" size={13} color={colors.onSurfaceVariant} />
+                          <Text style={[styles.metaText, { flexShrink: 1 }]} numberOfLines={1}>
+                            {formatAddisAbabaDateTime(visit.startedAt, 'am')}
+                          </Text>
+                        </View>
+                        <View style={styles.durationPill}>
+                          <Text style={styles.durationText}>
+                            {formatDuration(visit.startedAt, visit.finishedAt)}
+                          </Text>
+                        </View>
                       </View>
                     </View>
 
@@ -308,17 +329,6 @@ export function ReportsHistoryScreen({
                         ) : null}
                       </View>
                     ) : null}
-
-                    <View style={styles.rowBetween}>
-                      <View style={[styles.metaItem, { flex: 1, minWidth: 0 }]}>
-                        <MaterialIcons name="calendar-today" size={13} color={colors.onSurfaceVariant} />
-                        <Text style={[styles.metaText, { flexShrink: 1 }]} numberOfLines={1}>
-                          {formatAddisAbabaDateTime(visit.startedAt, 'am')} ·{' '}
-                          {formatDuration(visit.startedAt, visit.finishedAt)}
-                        </Text>
-                      </View>
-                      <MaterialIcons name="chevron-right" size={18} color={colors.outline} />
-                    </View>
                   </Card>
                 </Pressable>
               ))}
@@ -374,24 +384,63 @@ export function ReportsHistoryScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  chips: { gap: spacing.xs, paddingVertical: 2 },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  personRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
-  cardTitle: { fontSize: 15, fontWeight: '700', color: colors.onSurface },
-  empText: { fontSize: 12, fontWeight: '600', color: colors.secondary },
-  metaStrip: {
+  ticketPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 5,
+    backgroundColor: colors.primaryContainer,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radii.full,
+  },
+  ticketText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.primary,
+    fontVariant: ['tabular-nums'],
+  },
+  personRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  cardTitle: { fontSize: 15.5, fontWeight: '700', lineHeight: 20, color: colors.onSurface },
+  empText: { fontSize: 12.5, fontWeight: '600', color: colors.secondary },
+  metaBox: {
     backgroundColor: colors.surfaceLow,
     borderWidth: 1,
     borderColor: colors.outlineVariant,
     borderRadius: radii.default,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    padding: 12,
     gap: 8,
   },
+  metaWrapRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 12,
+  },
+  metaFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: colors.outlineVariant,
+  },
   metaItem: { flexDirection: 'row', alignItems: 'center', gap: 5, minWidth: 0 },
-  metaMono: { fontSize: 12, fontWeight: '600', color: colors.onSurface, fontVariant: ['tabular-nums'] },
-  metaText: { fontSize: 12, color: colors.onSurfaceVariant, fontVariant: ['tabular-nums'] },
+  metaMono: { fontSize: 12.5, fontWeight: '600', color: colors.onSurface, fontVariant: ['tabular-nums'] },
+  metaText: { fontSize: 12.5, color: colors.onSurfaceVariant, fontVariant: ['tabular-nums'] },
+  durationPill: {
+    backgroundColor: colors.secondaryContainer,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: radii.full,
+    flexShrink: 0,
+  },
+  durationText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: colors.onSecondaryContainer,
+    fontVariant: ['tabular-nums'],
+  },
 });

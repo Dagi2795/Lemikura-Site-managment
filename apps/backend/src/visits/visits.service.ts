@@ -63,7 +63,7 @@ export class VisitsService {
       const step = await this.prisma.projectStep.findUnique({
         where: { id: input.projectStepId },
         include: {
-          project: { select: { deletedAt: true } },
+          project: { select: { deletedAt: true, createdById: true } },
           visits: {
             where: { deletedAt: null, status: { in: ['in_progress', 'completed'] } },
             select: { id: true, status: true },
@@ -72,6 +72,15 @@ export class VisitsService {
       });
       if (!step || step.deletedAt || step.project?.deletedAt) {
         throw new NotFoundException('Project step not found.');
+      }
+      if (
+        step.project?.createdById &&
+        step.project.createdById !== actor.id &&
+        !actor.permissions.includes(PERMISSION_KEYS.PROJECTS_READ_ALL)
+      ) {
+        throw new ForbiddenException(
+          'You only have permission to start visits on your own projects.',
+        );
       }
       if (step.visits.length > 0) {
         throw new ConflictException({
@@ -395,6 +404,7 @@ export class VisitsService {
 
     const userWhere: Prisma.UserWhereInput = {
       active: true,
+      deletedAt: null,
       ...(filters.status === 'on_site'
         ? { siteVisitReports: { some: { status: 'in_progress', deletedAt: null } } }
         : filters.status === 'off_site'
@@ -522,6 +532,12 @@ export class VisitsService {
     if (!existing || existing.deletedAt) {
       throw new NotFoundException('Site visit report not found.');
     }
+    const canReadAll =
+      actor.permissions.includes(PERMISSION_KEYS.VISITS_READ_ALL) ||
+      actor.permissions.includes(PERMISSION_KEYS.VISITS_MONITOR);
+    if (!canReadAll && existing.employeeId !== actor.id) {
+      throw new ForbiddenException('You can only delete your own site visit reports.');
+    }
     if (existing.status === 'in_progress') {
       throw new ConflictException(
         'Cannot delete an active in-progress visit. Force-close or cancel it first.',
@@ -608,6 +624,31 @@ export class VisitsService {
     });
 
     return this.toDto(updated);
+  }
+
+  async permanentDelete(
+    id: string,
+    actor: AuthenticatedRequestUser,
+  ): Promise<{ deleted: true; id: string }> {
+    const existing = await this.prisma.siteVisitReport.findUnique({ where: { id } });
+    if (!existing) {
+      throw new NotFoundException('Site visit report not found.');
+    }
+    if (!existing.deletedAt) {
+      throw new BadRequestException('Move site visit report to Trash first before permanently deleting.');
+    }
+
+    await this.prisma.siteVisitReport.delete({ where: { id } });
+
+    await this.auditService.record({
+      actorId: actor.id,
+      action: 'VISIT_PERMANENTLY_DELETED',
+      targetType: 'SiteVisitReport',
+      targetId: id,
+      metadata: { ticketNumber: existing.ticketNumber, permitNumber: existing.permitNumber },
+    });
+
+    return { deleted: true, id };
   }
 
   async findAllForExport(

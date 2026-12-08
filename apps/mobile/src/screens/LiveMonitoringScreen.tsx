@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -24,7 +24,6 @@ import {
   Chip,
   ModalDialog,
   NoticeBanner,
-  ResponsiveContainer,
   ResponsiveGrid,
   ResponsiveScrollBody,
   SafeTopHeader,
@@ -48,7 +47,8 @@ export function LiveMonitoringScreen({
 }) {
   const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
-  const { isCompact, twoColWhenTablet, sectionGap } = useResponsiveLayout();
+  const { isCompact, twoColWhenTablet } = useResponsiveLayout();
+  const tabletCardFlex = twoColWhenTablet > 1 ? { flex: 1 } : undefined;
 
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, 300);
@@ -174,56 +174,6 @@ export function LiveMonitoringScreen({
         rightElement={<Badge label="Live" variant="accent" dot />}
       />
 
-      <ResponsiveContainer style={{ paddingTop: sectionGap, gap: spacing.sm }}>
-        <SearchBar
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search ticket (LK-TKT-...), employee, phone, site, woreda, or permit..."
-        />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-          <Chip
-            label="Whereabouts"
-            icon="people-outline"
-            selected={activeTab === 'whereabouts'}
-            onPress={() => setActiveTab('whereabouts')}
-          />
-          <Chip
-            label="In Progress"
-            icon="timelapse"
-            selected={activeTab === 'in_progress'}
-            onPress={() => setActiveTab('in_progress')}
-          />
-          <Chip
-            label="Stale > 4h"
-            icon="warning-amber"
-            selected={activeTab === 'stale'}
-            onPress={() => setActiveTab('stale')}
-          />
-          {canReadAll ? (
-            <>
-              <Chip
-                label="All Visits"
-                icon="list-alt"
-                selected={activeTab === 'all'}
-                onPress={() => setActiveTab('all')}
-              />
-              <Chip
-                label="Completed"
-                icon="check-circle-outline"
-                selected={activeTab === 'completed'}
-                onPress={() => setActiveTab('completed')}
-              />
-              <Chip
-                label="Cancelled"
-                icon="cancel"
-                selected={activeTab === 'cancelled'}
-                onPress={() => setActiveTab('cancelled')}
-              />
-            </>
-          ) : null}
-        </ScrollView>
-      </ResponsiveContainer>
-
       <ResponsiveScrollBody
         keyboardShouldPersistTaps="handled"
         refreshControl={
@@ -239,6 +189,55 @@ export function LiveMonitoringScreen({
           />
         }
       >
+        <View style={{ gap: spacing.sm }}>
+          <SearchBar
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search ticket (LK-TKT-...), employee, phone, site, woreda, or permit..."
+          />
+          <View style={styles.chipWrap}>
+            <Chip
+              label="Whereabouts"
+              icon="people-outline"
+              selected={activeTab === 'whereabouts'}
+              onPress={() => setActiveTab('whereabouts')}
+            />
+            <Chip
+              label="In Progress"
+              icon="timelapse"
+              selected={activeTab === 'in_progress'}
+              onPress={() => setActiveTab('in_progress')}
+            />
+            <Chip
+              label="Stale > 4h"
+              icon="warning-amber"
+              selected={activeTab === 'stale'}
+              onPress={() => setActiveTab('stale')}
+            />
+            {canReadAll ? (
+              <>
+                <Chip
+                  label="All Visits"
+                  icon="list-alt"
+                  selected={activeTab === 'all'}
+                  onPress={() => setActiveTab('all')}
+                />
+                <Chip
+                  label="Completed"
+                  icon="check-circle-outline"
+                  selected={activeTab === 'completed'}
+                  onPress={() => setActiveTab('completed')}
+                />
+                <Chip
+                  label="Cancelled"
+                  icon="cancel"
+                  selected={activeTab === 'cancelled'}
+                  onPress={() => setActiveTab('cancelled')}
+                />
+              </>
+            ) : null}
+          </View>
+        </View>
         {activeTab === 'whereabouts' && !whereaboutsQuery.isLoading && whereaboutsItems.length > 0 ? (
           <View style={styles.summaryStrip}>
             <Card style={[styles.summaryTile, { borderColor: '#A7F3D0' }]}>
@@ -269,13 +268,13 @@ export function LiveMonitoringScreen({
                 const visit = emp.activeVisit ?? emp.lastVisit;
                 const isOnSite = emp.status === 'on_site';
                 return (
-                  <Card key={emp.employeeId} accentBorder={isOnSite} style={{ flex: 1, gap: spacing.sm }}>
+                  <Card key={emp.employeeId} accentBorder={isOnSite} style={[tabletCardFlex, { gap: spacing.sm }]}>
                     <Pressable
                       disabled={!visit}
                       onPress={() =>
                         visit ? navigation.navigate('VisitDetail', { visitId: visit.id }) : undefined
                       }
-                      style={{ gap: spacing.sm, flex: 1 }}
+                      style={[tabletCardFlex, { gap: spacing.sm }]}
                     >
                       <View style={styles.rowBetween}>
                         <View style={styles.personRow}>
@@ -397,11 +396,11 @@ export function LiveMonitoringScreen({
               <Card
                 key={visit.id}
                 accentBorder={visit.status === 'in_progress'}
-                style={{ flex: 1, gap: spacing.sm }}
+                style={[tabletCardFlex, { gap: spacing.sm }]}
               >
                 <Pressable
                   onPress={() => navigation.navigate('VisitDetail', { visitId: visit.id })}
-                  style={{ gap: spacing.sm, flex: 1 }}
+                  style={[tabletCardFlex, { gap: spacing.sm }]}
                 >
                   <View style={styles.rowBetween}>
                     <View style={styles.personRow}>
@@ -414,7 +413,7 @@ export function LiveMonitoringScreen({
                         <Text style={styles.empName} numberOfLines={1}>
                           {visit.employeeName}
                         </Text>
-                        <Text style={styles.siteTitle} numberOfLines={1}>
+                        <Text style={styles.siteTitle} numberOfLines={2}>
                           {visit.siteName}
                         </Text>
                       </View>
@@ -424,24 +423,26 @@ export function LiveMonitoringScreen({
 
                   <View style={styles.siteStrip}>
                     <View style={styles.rowBetween}>
-                      <View style={styles.metaInlineRow}>
+                      <View style={[styles.metaInlineRow, { flex: 1, minWidth: 0 }]}>
                         <MaterialIcons name="confirmation-number" size={14} color={colors.secondary} />
                         <Text style={styles.metaMono} numberOfLines={1}>
                           {visit.ticketNumber} · {visit.permitNumber}
                         </Text>
                       </View>
-                      <Text style={[styles.metaMono, { color: colors.accent }]}>
+                      <Text style={[styles.metaMono, { color: colors.accent, flexShrink: 0 }]}>
                         {formatDuration(visit.startedAt, visit.finishedAt)}
                       </Text>
                     </View>
                     <View style={styles.rowBetween}>
-                      <View style={styles.metaInlineRow}>
+                      <View style={[styles.metaInlineRow, { flex: 1, minWidth: 0 }]}>
                         <MaterialIcons name="place" size={14} color={colors.onSurfaceVariant} />
                         <Text style={styles.metaInlineText} numberOfLines={1}>
                           {visit.subCity}, Woreda {visit.woreda}
                         </Text>
                       </View>
-                      <Text style={styles.metaInlineText}>{formatAddisAbabaTime(visit.startedAt, 'am')}</Text>
+                      <Text style={[styles.metaInlineText, { flexShrink: 0 }]}>
+                        {formatAddisAbabaTime(visit.startedAt, 'am')}
+                      </Text>
                     </View>
                   </View>
                 </Pressable>
@@ -543,7 +544,7 @@ export function LiveMonitoringScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  chips: { gap: spacing.xs, paddingBottom: 4 },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   summaryStrip: { flexDirection: 'row', gap: spacing.sm },
   summaryTile: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: 12, gap: 2 },
   summaryNum: {

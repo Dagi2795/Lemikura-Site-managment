@@ -236,9 +236,9 @@ export function ResponsiveGrid({
   columns?: number;
   gap?: number;
 }) {
-  const { gridColumns, isCompact } = useResponsiveLayout();
+  const { gridColumns, isCompact, isTablet } = useResponsiveLayout();
   const colCount = Math.max(1, columns ?? gridColumns);
-  const gridGap = gap ?? (isCompact ? spacing.sm : 12);
+  const gridGap = gap ?? (isCompact ? 10 : isTablet ? 16 : 12);
   const items = React.Children.toArray(children).filter(Boolean);
 
   if (colCount === 1) {
@@ -490,7 +490,7 @@ export function Card({
     <View
       style={[
         styles.card,
-        isCompact ? { padding: 12 } : null,
+        isCompact ? { padding: 14 } : null,
         cardShadow,
         borderStyle,
         style,
@@ -1295,10 +1295,12 @@ const styles = StyleSheet.create({
     color: colors.error,
   },
   chip: {
+    minHeight: 36,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 14,
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
     paddingVertical: 8,
     borderRadius: radii.full,
     borderWidth: 1,
@@ -1511,7 +1513,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.full,
     paddingHorizontal: 8,
     paddingVertical: 4,
-    maxWidth: '46%',
+    maxWidth: '52%',
   },
   creatorDateText: {
     fontSize: 11,

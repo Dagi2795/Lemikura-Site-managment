@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_SUB_CITY, PERMISSION_KEYS } from '@repo/shared-types';
@@ -20,7 +20,6 @@ import {
   NoticeBanner,
   PagerBar,
   ProgressBar,
-  ResponsiveContainer,
   ResponsiveGrid,
   ResponsiveScrollBody,
   SafeTopHeader,
@@ -41,13 +40,15 @@ export function ProjectsScreen({
 }) {
   const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
+  const canReadAllProjects = hasPermission(user, PERMISSION_KEYS.PROJECTS_READ_ALL);
   const canCreate = hasPermission(user, PERMISSION_KEYS.PROJECTS_CREATE);
   const canRestore = hasPermission(user, PERMISSION_KEYS.PROJECTS_RESTORE);
   const canSeeTrash = hasAnyPermission(user, [
     PERMISSION_KEYS.PROJECTS_DELETE,
     PERMISSION_KEYS.PROJECTS_RESTORE,
   ]);
-  const { twoColWhenTablet, sectionGap, isCompact } = useResponsiveLayout();
+  const { twoColWhenTablet, isCompact } = useResponsiveLayout();
+  const tabletCardFlex = twoColWhenTablet > 1 ? { flex: 1 } : undefined;
 
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search, 300);
@@ -78,7 +79,7 @@ export function ProjectsScreen({
       apiClient.projects.list({
         search: debouncedSearch.trim() || undefined,
         status: !deletedOnly && statusFilter !== 'all' ? statusFilter : undefined,
-        mineOnly: !deletedOnly && mineOnly ? true : undefined,
+        mineOnly: !deletedOnly && canReadAllProjects && mineOnly ? true : undefined,
         deletedOnly: deletedOnly ? true : undefined,
         page,
         pageSize: 15,
@@ -163,8 +164,8 @@ export function ProjectsScreen({
   return (
     <View style={styles.root}>
       <SafeTopHeader
-        title="Projects"
-        subtitle={`${query.data?.total ?? 0} tracked sites · ${DEFAULT_SUB_CITY}`}
+        title={canReadAllProjects ? 'Projects' : 'My Projects'}
+        subtitle={`${query.data?.total ?? 0} ${canReadAllProjects ? 'tracked projects' : 'my projects'} · ${DEFAULT_SUB_CITY}`}
         icon="account-tree"
         tone="primary"
         rightElement={
@@ -182,21 +183,25 @@ export function ProjectsScreen({
         }
       />
 
-      <ResponsiveContainer style={{ paddingTop: sectionGap, gap: spacing.sm }}>
-        <SearchBar
-          value={search}
-          onChangeText={(v) => {
-            setSearch(v);
-            setPage(1);
-          }}
-          placeholder="Search code (LK-PRJ-...), name, permit, creator, or woreda..."
-        />
+      <ResponsiveScrollBody
+        refreshControl={
+          <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
+        }
+      >
+        <View style={{ gap: spacing.sm }}>
+          <SearchBar
+            value={search}
+            onChangeText={(v) => {
+              setSearch(v);
+              setPage(1);
+            }}
+            placeholder="Search code (LK-PRJ-...), name, permit, creator, or woreda..."
+          />
 
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
           {canSeeTrash ? (
-            <>
+            <View style={styles.chipWrap}>
               <Chip
-                label="Active"
+                label="Active Projects"
                 icon="domain"
                 selected={!deletedOnly}
                 onPress={() => {
@@ -206,7 +211,7 @@ export function ProjectsScreen({
                 }}
               />
               <Chip
-                label="Trash"
+                label="Trash (Deleted)"
                 icon="delete-outline"
                 selected={deletedOnly}
                 onPress={() => {
@@ -215,20 +220,22 @@ export function ProjectsScreen({
                   setPage(1);
                 }}
               />
-            </>
+            </View>
           ) : null}
 
           {!deletedOnly ? (
-            <>
-              <Chip
-                label="My Projects"
-                icon="person-outline"
-                selected={mineOnly}
-                onPress={() => {
-                  setMineOnly((prev) => !prev);
-                  setPage(1);
-                }}
-              />
+            <View style={styles.chipWrap}>
+              {canReadAllProjects ? (
+                <Chip
+                  label="My Projects"
+                  icon="person-outline"
+                  selected={mineOnly}
+                  onPress={() => {
+                    setMineOnly((prev) => !prev);
+                    setPage(1);
+                  }}
+                />
+              ) : null}
               <Chip
                 label="All Status"
                 selected={statusFilter === 'all'}
@@ -264,18 +271,12 @@ export function ProjectsScreen({
                   setPage(1);
                 }}
               />
-            </>
+            </View>
           ) : null}
-        </ScrollView>
 
-        {trashMsg ? <NoticeBanner variant="info" icon="info-outline" message={trashMsg} /> : null}
-      </ResponsiveContainer>
+          {trashMsg ? <NoticeBanner variant="info" icon="info-outline" message={trashMsg} /> : null}
+        </View>
 
-      <ResponsiveScrollBody
-        refreshControl={
-          <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
-        }
-      >
         {!query.isLoading && !query.isError ? (
           <SectionHeader
             title={deletedOnly ? 'Deleted Projects (Trash)' : 'Inspection Projects'}
@@ -314,28 +315,16 @@ export function ProjectsScreen({
                 return (
                   <Pressable
                     key={proj.id}
-                    style={{ flex: 1 }}
+                    style={tabletCardFlex}
                     onPress={() => navigation.navigate('ProjectDetail', { projectId: proj.id })}
                   >
                     <Card
                       tone={deletedOnly ? 'default' : isComplete ? 'accent' : 'primary'}
-                      style={{ flex: 1, gap: spacing.sm }}
+                      style={[tabletCardFlex, { gap: 10 }]}
                     >
                       <View style={styles.rowBetween}>
-                        <View style={styles.titleRow}>
-                          <IconBox
-                            icon={deletedOnly ? 'domain-disabled' : isComplete ? 'task-alt' : 'domain'}
-                            tone={deletedOnly ? 'warning' : isComplete ? 'accent' : 'primary'}
-                            size="md"
-                          />
-                          <View style={{ flex: 1, minWidth: 0 }}>
-                            <Text style={styles.cardTitle} numberOfLines={1}>
-                              {proj.name}
-                            </Text>
-                            <Text style={styles.permitText} numberOfLines={1}>
-                              {proj.projectCode} · {proj.permitNumber} · Woreda {proj.woreda}
-                            </Text>
-                          </View>
+                        <View style={styles.codePill}>
+                          <Text style={styles.codePillText}>{proj.projectCode}</Text>
                         </View>
                         {deletedOnly ? (
                           <Badge label="Deleted" variant="error" />
@@ -345,6 +334,23 @@ export function ProjectsScreen({
                             variant={isComplete ? 'success' : 'primary'}
                           />
                         )}
+                      </View>
+
+                      <View style={styles.titleRow}>
+                        <IconBox
+                          icon={deletedOnly ? 'domain-disabled' : isComplete ? 'task-alt' : 'domain'}
+                          tone={deletedOnly ? 'warning' : isComplete ? 'accent' : 'primary'}
+                          size="md"
+                        />
+                        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                          <Text style={styles.cardTitle} numberOfLines={2}>
+                            {proj.name}
+                          </Text>
+                          <Text style={styles.permitText} numberOfLines={1}>
+                            {proj.permitNumber} · Woreda {proj.woreda}
+                          </Text>
+                        </View>
+                        <MaterialIcons name="chevron-right" size={20} color={colors.outline} />
                       </View>
 
                       {deletedOnly ? (
@@ -391,14 +397,11 @@ export function ProjectsScreen({
                         </View>
                       )}
 
-                      <View style={styles.rowBetween}>
-                        <View style={styles.locRow}>
-                          <MaterialIcons name="place" size={14} color={colors.onSurfaceVariant} />
-                          <Text style={styles.locText} numberOfLines={1}>
-                            {proj.siteAddress}
-                          </Text>
-                        </View>
-                        <MaterialIcons name="chevron-right" size={18} color={colors.outline} />
+                      <View style={styles.locRow}>
+                        <MaterialIcons name="place" size={14} color={colors.onSurfaceVariant} />
+                        <Text style={styles.locText} numberOfLines={2}>
+                          {proj.siteAddress}
+                        </Text>
                       </View>
 
                       <CreatorStrip
@@ -516,11 +519,23 @@ export function ProjectsScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  chips: { gap: spacing.xs, paddingVertical: 2 },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
-  cardTitle: { fontSize: 15, fontWeight: '700', color: colors.onSurface },
-  permitText: { fontSize: 12, fontWeight: '600', color: colors.secondary },
+  codePill: {
+    backgroundColor: colors.primaryContainer,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: radii.full,
+  },
+  codePillText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.primary,
+    fontVariant: ['tabular-nums'],
+  },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  cardTitle: { fontSize: 15.5, fontWeight: '700', lineHeight: 20, color: colors.onSurface },
+  permitText: { fontSize: 12.5, fontWeight: '600', color: colors.secondary },
   progressBox: {
     backgroundColor: colors.surfaceLow,
     borderWidth: 1,

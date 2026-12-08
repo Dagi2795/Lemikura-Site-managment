@@ -1,7 +1,17 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { PERMISSION_KEYS } from '@repo/shared-types';
-import { createUserSchema, updateUserSchema } from '@repo/validation';
+import { createUserSchema, softDeleteSchema, updateUserSchema } from '@repo/validation';
 import { z } from 'zod';
 import {
   CurrentUser,
@@ -17,6 +27,10 @@ const listUsersQuerySchema = z.object({
     .enum(['true', 'false'])
     .transform((v) => v === 'true')
     .optional(),
+  deletedOnly: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
@@ -28,8 +42,22 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get()
-  @RequirePermissions(PERMISSION_KEYS.USERS_READ)
-  list(@Query(new ZodValidationPipe(listUsersQuerySchema)) query: ReturnType<typeof listUsersQuerySchema.parse>) {
+  @RequirePermissions()
+  list(
+    @Query(new ZodValidationPipe(listUsersQuerySchema)) query: ReturnType<typeof listUsersQuerySchema.parse>,
+    @CurrentUser() actor: AuthenticatedRequestUser,
+  ) {
+    if (query.deletedOnly) {
+      const canSeeTrash =
+        actor.permissions.includes(PERMISSION_KEYS.USERS_RESTORE) ||
+        actor.permissions.includes(PERMISSION_KEYS.USERS_DELETE) ||
+        actor.permissions.includes(PERMISSION_KEYS.USERS_PERMANENT_DELETE);
+      if (!canSeeTrash) {
+        throw new ForbiddenException('You do not have permission to view deleted users.');
+      }
+    } else if (!actor.permissions.includes(PERMISSION_KEYS.USERS_READ)) {
+      throw new ForbiddenException('You do not have permission to list users.');
+    }
     return this.usersService.list(query);
   }
 
@@ -65,5 +93,33 @@ export class UsersController {
     @CurrentUser() actor: AuthenticatedRequestUser,
   ) {
     return this.usersService.resetPassword(id, actor);
+  }
+
+  @Delete(':id')
+  @RequirePermissions(PERMISSION_KEYS.USERS_DELETE)
+  softDelete(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(softDeleteSchema)) body: ReturnType<typeof softDeleteSchema.parse>,
+    @CurrentUser() actor: AuthenticatedRequestUser,
+  ) {
+    return this.usersService.softDelete(id, body.reason, actor);
+  }
+
+  @Post(':id/restore')
+  @RequirePermissions(PERMISSION_KEYS.USERS_RESTORE)
+  restore(
+    @Param('id') id: string,
+    @CurrentUser() actor: AuthenticatedRequestUser,
+  ) {
+    return this.usersService.restore(id, actor);
+  }
+
+  @Delete(':id/permanent')
+  @RequirePermissions(PERMISSION_KEYS.USERS_PERMANENT_DELETE)
+  permanentDelete(
+    @Param('id') id: string,
+    @CurrentUser() actor: AuthenticatedRequestUser,
+  ) {
+    return this.usersService.permanentDelete(id, actor);
   }
 }

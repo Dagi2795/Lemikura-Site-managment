@@ -47,6 +47,7 @@ export function ProjectDetailScreen({
   const canDeleteProject = hasPermission(user, PERMISSION_KEYS.PROJECTS_DELETE);
   const canRestoreProject = hasPermission(user, PERMISSION_KEYS.PROJECTS_RESTORE);
   const { twoColWhenTablet, scaleSize, isCompact } = useResponsiveLayout();
+  const tabletCardFlex = twoColWhenTablet > 1 ? { flex: 1 } : undefined;
 
   const [editingStep, setEditingStep] = useState<ProjectStepDto | null>(null);
   const [stepTitleInput, setStepTitleInput] = useState('');
@@ -391,7 +392,7 @@ export function ProjectDetailScreen({
                 key={step.id}
                 accentBorder={isActive}
                 tone={isCompleted ? 'default' : isActive ? 'accent' : 'default'}
-                style={{ flex: 1, gap: spacing.sm }}
+                style={[tabletCardFlex, { gap: spacing.sm }]}
               >
                 <View style={styles.stepHeader}>
                   <View style={styles.stepTitleGroup}>
@@ -450,7 +451,7 @@ export function ProjectDetailScreen({
                           </Pressable>
                         ) : null}
                       </View>
-                      <Text style={styles.stepSub} numberOfLines={1}>
+                      <Text style={styles.stepSub} numberOfLines={2}>
                         {isCompleted && visit
                           ? `${visit.ticketNumber} · ${visit.employeeName} · ${formatDuration(visit.startedAt, visit.finishedAt)}`
                           : isActive && visit

@@ -13,6 +13,7 @@ import {
   Button,
   Card,
   IconBox,
+  ModalDialog,
   NoticeBanner,
   ResponsiveGrid,
   ResponsiveScrollBody,
@@ -27,14 +28,17 @@ import { colors, radii, spacing } from '../theme/tokens';
 
 export function RoleDetailScreen({
   route,
+  navigation,
 }: NativeStackScreenProps<RootStackParamList, 'RoleDetail'>) {
   const { roleId } = route.params;
   const actor = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   const { twoColWhenTablet } = useResponsiveLayout();
+  const tabletCardFlex = twoColWhenTablet > 1 ? { flex: 1 } : undefined;
 
   const canEditRole = hasPermission(actor, PERMISSION_KEYS.ROLES_UPDATE);
   const canManagePerms = hasPermission(actor, PERMISSION_KEYS.ROLES_MANAGE_PERMISSIONS);
+  const canDeleteRole = hasPermission(actor, PERMISSION_KEYS.ROLES_DELETE);
 
   const roleQuery = useQuery({
     queryKey: ['roles', 'detail', roleId],
@@ -46,6 +50,8 @@ export function RoleDetailScreen({
   const [isActive, setIsActive] = useState(true);
   const [selectedCodes, setSelectedCodes] = useState<PermissionKey[]>([]);
   const [saving, setSaving] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
 
   useEffect(() => {
@@ -101,6 +107,28 @@ export function RoleDetailScreen({
     }
   }
 
+  async function handleDeleteRole() {
+    setFeedback(null);
+    setDeleting(true);
+    try {
+      await apiClient.roles.delete(roleId);
+      setDeleteConfirmOpen(false);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['roles'] }),
+        queryClient.invalidateQueries({ queryKey: ['auditLogs'] }),
+      ]);
+      navigation.goBack();
+    } catch (error) {
+      setDeleteConfirmOpen(false);
+      setFeedback({
+        type: 'error',
+        text: error instanceof ApiClientError ? error.message : 'Failed to delete role.',
+      });
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   if (roleQuery.isLoading) {
     return (
       <View style={styles.root}>
@@ -130,7 +158,7 @@ export function RoleDetailScreen({
   return (
     <KeyboardAvoidingView
       style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 80 : 80}
     >
       <ResponsiveScrollBody keyboardShouldPersistTaps="handled">
@@ -195,7 +223,7 @@ export function RoleDetailScreen({
           {groupedCatalog.map(([category, perms]) => {
             const grantedInCat = perms.filter((p) => selectedCodes.includes(p.code)).length;
             return (
-              <Card key={category} style={{ flex: 1, gap: spacing.sm }}>
+              <Card key={category} style={[tabletCardFlex, { gap: spacing.sm }]}>
                 <View style={styles.rowBetween}>
                   <Text style={styles.categoryTitle}>{category}</Text>
                   <Badge label={`${grantedInCat} / ${perms.length}`} variant="primary" />
@@ -237,7 +265,51 @@ export function RoleDetailScreen({
         {(canEditRole || canManagePerms) ? (
           <Button label="Save Role & Permissions" icon="save" loading={saving} onPress={handleSave} />
         ) : null}
+        {!role.isSystem && canDeleteRole ? (
+          <Button
+            label="Permanently Delete Custom Role"
+            icon="delete-forever"
+            variant="destructive"
+            loading={deleting}
+            onPress={() => setDeleteConfirmOpen(true)}
+          />
+        ) : null}
       </ResponsiveScrollBody>
+
+      <ModalDialog
+        visible={deleteConfirmOpen}
+        title={`Delete "${role.name}"?`}
+        titleColor={colors.error}
+        subtitle="Permanently removes this custom role. System roles are protected."
+        onClose={() => {
+          if (!deleting) setDeleteConfirmOpen(false);
+        }}
+        footer={
+          <>
+            <Button
+              label="Cancel"
+              variant="secondary"
+              compact
+              disabled={deleting}
+              onPress={() => setDeleteConfirmOpen(false)}
+            />
+            <Button
+              label="Delete Forever"
+              icon="delete-forever"
+              variant="destructive"
+              compact
+              loading={deleting}
+              onPress={() => void handleDeleteRole()}
+            />
+          </>
+        }
+      >
+        <NoticeBanner
+          variant="warning"
+          icon="warning-amber"
+          message={`Make sure no users are assigned "${role.name}" before deleting it. Currently ${role.userCount} user(s) assigned.`}
+        />
+      </ModalDialog>
     </KeyboardAvoidingView>
   );
 }

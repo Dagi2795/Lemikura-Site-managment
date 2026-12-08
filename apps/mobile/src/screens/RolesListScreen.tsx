@@ -33,6 +33,7 @@ export function RolesListScreen({
   const queryClient = useQueryClient();
   const canCreate = hasPermission(actor, PERMISSION_KEYS.ROLES_CREATE);
   const { twoColWhenTablet, sectionGap } = useResponsiveLayout();
+  const tabletCardFlex = twoColWhenTablet > 1 ? { flex: 1 } : undefined;
 
   const [createVisible, setCreateVisible] = useState(false);
   const [name, setName] = useState('');
@@ -111,10 +112,10 @@ export function RolesListScreen({
             {roles.map((role) => (
               <Pressable
                 key={role.id}
-                style={{ flex: 1 }}
+                style={tabletCardFlex}
                 onPress={() => navigation.navigate('RoleDetail', { roleId: role.id })}
               >
-                <Card tone={role.isSystem ? 'primary' : 'default'} style={{ flex: 1, gap: spacing.sm }}>
+                <Card tone={role.isSystem ? 'primary' : 'default'} style={[tabletCardFlex, { gap: spacing.sm }]}>
                   <View style={styles.rowBetween}>
                     <View style={styles.titleGroup}>
                       <IconBox
