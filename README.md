@@ -5,7 +5,7 @@ All-mobile enterprise field-operations and access-governance system built as a T
 ## Architecture
 
 - **Single Mobile Client (`apps/mobile`)**: Expo React Native (TypeScript) delivering Employee, Office Officer, Admin, and Super Admin workflows. There is no website, browser dashboard, or `apps/admin-web`.
-- **REST API (`apps/backend`)**: NestJS (TypeScript) + PostgreSQL + Prisma, deployed independently via Docker (`apps/backend/Dockerfile`).
+- **REST API (`apps/backend`)**: NestJS (TypeScript) + MySQL + Prisma, deployed independently via Node.js (`apps/backend/dist/main.js`) or Docker (`apps/backend/Dockerfile`).
 - **Shared Packages (`packages/*`)**:
   - `@repo/shared-types`: Platform-safe types, constants, Addis Ababa sub-cities, and source-controlled `PERMISSION_CATALOG`.
   - `@repo/validation`: Platform-safe Zod schemas, Ethiopian E.164 (`+251`) phone normalization, and `Africa/Addis_Ababa` (`EAT`) formatters.
@@ -18,10 +18,10 @@ All-mobile enterprise field-operations and access-governance system built as a T
 pnpm install
 ```
 
-### 1. Start PostgreSQL & Configure Backend
+### 1. Start MySQL & Configure Backend
 
 ```bash
-docker compose up -d postgres
+docker compose up -d mysql
 cp apps/backend/.env.example apps/backend/.env
 pnpm --filter backend prisma:generate
 pnpm --filter backend prisma:migrate:deploy

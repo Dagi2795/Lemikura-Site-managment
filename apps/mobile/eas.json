@@ -14,12 +14,12 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://lemikura-site-managment-backend.vercel.app"
+        "EXPO_PUBLIC_API_URL": "https://lemikura-site-managment.et"
       }
     },
     "production": {
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://lemikura-site-managment-backend.vercel.app"
+        "EXPO_PUBLIC_API_URL": "https://lemikura-site-managment.et"
       }
     }
   },

@@ -70,6 +70,15 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, PermissionKey[]> = {
 };
 
 export async function runSeed(client: PrismaClient = prisma): Promise<void> {
+  // 0. Ensure atomic counters exist for ticket & project codes
+  for (const name of ['project_code', 'visit_ticket']) {
+    await client.counter.upsert({
+      where: { name },
+      update: {},
+      create: { name, value: 0 },
+    });
+  }
+
   // 1. Seed source-controlled permission catalog
   const permissionMap = new Map<string, string>();
   for (const def of PERMISSION_CATALOG) {

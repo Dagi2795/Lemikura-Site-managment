@@ -1,22 +1,22 @@
 services:
-  postgres:
-    image: postgres:16-alpine
-    container_name: ethiositetrack-postgres
+  mysql:
+    image: mysql:8.4
+    container_name: ethiositetrack-mysql
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-site_visit_management}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-password}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-site_visit_management}
+      MYSQL_USER: ${MYSQL_USER:-ethiositetrack}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-ethiositetrack}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${MYSQL_PORT:-3306}:3306"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-site_visit_management}"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-password}"]
       interval: 5s
       timeout: 5s
       retries: 10
 
 volumes:
-  postgres_data:
-
+  mysql_data:

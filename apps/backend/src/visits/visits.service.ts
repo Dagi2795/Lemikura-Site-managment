@@ -28,14 +28,13 @@ export class VisitsService {
   ) {}
 
   private async nextTicketNumber(): Promise<string> {
-    if (typeof (this.prisma as { $queryRaw?: unknown }).$queryRaw === 'function') {
-      const result = await this.prisma.$queryRaw<Array<{ nextval: bigint }>>`
-        SELECT nextval('visit_ticket_seq')
-      `;
-      const seq = result[0]?.nextval;
-      if (seq !== undefined) {
-        return `LK-TKT-${String(seq).padStart(6, '0')}`;
-      }
+    if (typeof this.prisma.counter?.upsert === 'function') {
+      const counter = await this.prisma.counter.upsert({
+        where: { name: 'visit_ticket' },
+        create: { name: 'visit_ticket', value: 1 },
+        update: { value: { increment: 1 } },
+      });
+      return `LK-TKT-${String(counter.value).padStart(6, '0')}`;
     }
     return `LK-TKT-${Date.now().toString().slice(-6)}`;
   }
@@ -94,6 +93,19 @@ export class VisitsService {
 
     try {
       const created = await this.prisma.$transaction(async (tx) => {
+        if (typeof tx.siteVisitReport.findFirst === 'function') {
+          const activeVisit = await tx.siteVisitReport.findFirst({
+            where: { employeeId: actor.id, status: 'in_progress' },
+            select: { id: true },
+          });
+          if (activeVisit) {
+            throw new ConflictException({
+              code: 'ACTIVE_VISIT_EXISTS',
+              message:
+                'You already have an active site visit in progress. Finish or cancel it before starting a new one.',
+            });
+          }
+        }
         return tx.siteVisitReport.create({
           data: {
             ticketNumber,
@@ -413,19 +425,19 @@ export class VisitsService {
       ...(q
         ? {
             OR: [
-              { fullName: { contains: q, mode: 'insensitive' } },
-              { email: { contains: q, mode: 'insensitive' } },
-              { phoneE164: { contains: q, mode: 'insensitive' } },
+              { fullName: { contains: q } },
+              { email: { contains: q } },
+              { phoneE164: { contains: q } },
               {
                 siteVisitReports: {
                   some: {
                     deletedAt: null,
                     OR: [
-                      { ticketNumber: { contains: q, mode: 'insensitive' } },
-                      { siteName: { contains: q, mode: 'insensitive' } },
-                      { siteAddress: { contains: q, mode: 'insensitive' } },
-                      { permitNumber: { contains: q, mode: 'insensitive' } },
-                      { woreda: { contains: q, mode: 'insensitive' } },
+                      { ticketNumber: { contains: q } },
+                      { siteName: { contains: q } },
+                      { siteAddress: { contains: q } },
+                      { permitNumber: { contains: q } },
+                      { woreda: { contains: q } },
                     ],
                   },
                 },
@@ -705,9 +717,9 @@ export class VisitsService {
     if (filters.employeeId) where.employeeId = filters.employeeId;
     if (filters.status) where.status = filters.status;
     if (filters.subCity) where.subCity = filters.subCity;
-    if (filters.woreda) where.woreda = { contains: filters.woreda, mode: 'insensitive' };
+    if (filters.woreda) where.woreda = { contains: filters.woreda };
     if (filters.permitNumber) {
-      where.permitNumber = { contains: filters.permitNumber, mode: 'insensitive' };
+      where.permitNumber = { contains: filters.permitNumber };
     }
     if (filters.overHoursOnly) {
       const fourHoursAgo = new Date(Date.now() - 4 * 60 * 60 * 1000);
@@ -717,16 +729,16 @@ export class VisitsService {
     if (filters.search) {
       const q = filters.search.trim();
       where.OR = [
-        { ticketNumber: { contains: q, mode: 'insensitive' } },
-        { siteName: { contains: q, mode: 'insensitive' } },
-        { siteAddress: { contains: q, mode: 'insensitive' } },
-        { permitNumber: { contains: q, mode: 'insensitive' } },
-        { subCity: { contains: q, mode: 'insensitive' } },
-        { woreda: { contains: q, mode: 'insensitive' } },
-        { employee: { fullName: { contains: q, mode: 'insensitive' } } },
-        { employee: { email: { contains: q, mode: 'insensitive' } } },
-        { employee: { phoneE164: { contains: q, mode: 'insensitive' } } },
-        { projectStep: { project: { projectCode: { contains: q, mode: 'insensitive' } } } },
+        { ticketNumber: { contains: q } },
+        { siteName: { contains: q } },
+        { siteAddress: { contains: q } },
+        { permitNumber: { contains: q } },
+        { subCity: { contains: q } },
+        { woreda: { contains: q } },
+        { employee: { fullName: { contains: q } } },
+        { employee: { email: { contains: q } } },
+        { employee: { phoneE164: { contains: q } } },
+        { projectStep: { project: { projectCode: { contains: q } } } },
       ];
     }
     if (filters.fromDate || filters.toDate) {

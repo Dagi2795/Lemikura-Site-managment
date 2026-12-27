@@ -84,7 +84,7 @@ export class ProjectsService {
     };
 
     if (filters.woreda?.trim()) {
-      where.woreda = { contains: filters.woreda.trim(), mode: 'insensitive' };
+      where.woreda = { contains: filters.woreda.trim() };
     }
     if ((!canReadAll || filters.mineOnly) && actor) {
       where.createdById = actor.id;
@@ -93,12 +93,12 @@ export class ProjectsService {
     if (filters.search?.trim()) {
       const q = filters.search.trim();
       where.OR = [
-        { projectCode: { contains: q, mode: 'insensitive' } },
-        { name: { contains: q, mode: 'insensitive' } },
-        { permitNumber: { contains: q, mode: 'insensitive' } },
-        { siteAddress: { contains: q, mode: 'insensitive' } },
-        { woreda: { contains: q, mode: 'insensitive' } },
-        { createdBy: { fullName: { contains: q, mode: 'insensitive' } } },
+        { projectCode: { contains: q } },
+        { name: { contains: q } },
+        { permitNumber: { contains: q } },
+        { siteAddress: { contains: q } },
+        { woreda: { contains: q } },
+        { createdBy: { fullName: { contains: q } } },
       ];
     }
 
@@ -181,14 +181,13 @@ export class ProjectsService {
   }
 
   private async nextProjectCode(): Promise<string> {
-    if (typeof (this.prisma as { $queryRaw?: unknown }).$queryRaw === 'function') {
-      const result = await this.prisma.$queryRaw<Array<{ nextval: bigint }>>`
-        SELECT nextval('project_code_seq')
-      `;
-      const seq = result[0]?.nextval;
-      if (seq !== undefined) {
-        return `LK-PRJ-${String(seq).padStart(6, '0')}`;
-      }
+    if (typeof this.prisma.counter?.upsert === 'function') {
+      const counter = await this.prisma.counter.upsert({
+        where: { name: 'project_code' },
+        create: { name: 'project_code', value: 1 },
+        update: { value: { increment: 1 } },
+      });
+      return `LK-PRJ-${String(counter.value).padStart(6, '0')}`;
     }
     return `LK-PRJ-${Date.now().toString().slice(-6)}`;
   }
@@ -618,10 +617,10 @@ export class ProjectsService {
       ...(q
         ? {
             OR: [
-              { title: { contains: q, mode: 'insensitive' } },
-              { project: { name: { contains: q, mode: 'insensitive' } } },
-              { project: { projectCode: { contains: q, mode: 'insensitive' } } },
-              { project: { permitNumber: { contains: q, mode: 'insensitive' } } },
+              { title: { contains: q } },
+              { project: { name: { contains: q } } },
+              { project: { projectCode: { contains: q } } },
+              { project: { permitNumber: { contains: q } } },
             ],
           }
         : {}),

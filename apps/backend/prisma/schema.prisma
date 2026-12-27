@@ -4,9 +4,8 @@ generator client {
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  provider = "mysql"
+  url      = env("DATABASE_URL")
 }
 
 enum VisitStatus {
@@ -20,29 +19,34 @@ enum AuditOutcome {
   FAILURE
 }
 
-model User {
-  id                 String   @id @default(cuid())
-  fullName           String
-  email              String?  @unique
-  phoneE164          String?  @unique
-  passwordHash       String
-  active             Boolean  @default(true)
-  mustChangePassword Boolean  @default(true)
-  tokenVersion       Int       @default(0)
-  deletedAt          DateTime? @db.Timestamptz(3)
-  deletedById        String?
-  deleteReason       String?
-  createdAt          DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime  @updatedAt @db.Timestamptz(3)
+model Counter {
+  name  String @id
+  value Int    @default(0)
+}
 
-  deletedBy          User?             @relation("UserDeleter", fields: [deletedById], references: [id], onDelete: SetNull)
-  deletedUsers       User[]            @relation("UserDeleter")
-  userRoles          UserRole[]
-  refreshSessions    RefreshSession[]
-  siteVisitReports   SiteVisitReport[] @relation("EmployeeVisits")
-  cancelledVisits    SiteVisitReport[] @relation("CancelledByUser")
-  forceClosedVisits  SiteVisitReport[] @relation("ForceClosedByUser")
-  correctedVisits    SiteVisitReport[] @relation("CorrectedByUser")
+model User {
+  id                 String    @id @default(cuid())
+  fullName           String
+  email              String?   @unique
+  phoneE164          String?   @unique
+  passwordHash       String
+  active             Boolean   @default(true)
+  mustChangePassword Boolean   @default(true)
+  tokenVersion       Int       @default(0)
+  deletedAt          DateTime? @db.DateTime(3)
+  deletedById        String?
+  deleteReason       String?   @db.Text
+  createdAt          DateTime  @default(now()) @db.DateTime(3)
+  updatedAt          DateTime  @updatedAt @db.DateTime(3)
+
+  deletedBy           User?             @relation("UserDeleter", fields: [deletedById], references: [id], onDelete: SetNull)
+  deletedUsers        User[]            @relation("UserDeleter")
+  userRoles           UserRole[]
+  refreshSessions     RefreshSession[]
+  siteVisitReports    SiteVisitReport[] @relation("EmployeeVisits")
+  cancelledVisits     SiteVisitReport[] @relation("CancelledByUser")
+  forceClosedVisits   SiteVisitReport[] @relation("ForceClosedByUser")
+  correctedVisits     SiteVisitReport[] @relation("CorrectedByUser")
   auditLogs           AuditLog[]        @relation("AuditActor")
   createdProjects     Project[]         @relation("ProjectCreator")
   deletedProjects     Project[]         @relation("ProjectDeleter")
@@ -56,11 +60,11 @@ model User {
 model Role {
   id          String   @id @default(cuid())
   name        String   @unique
-  description String
+  description String   @db.Text
   isSystem    Boolean  @default(false)
   isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  createdAt   DateTime @default(now()) @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @db.DateTime(3)
 
   userRoles       UserRole[]
   rolePermissions RolePermission[]
@@ -70,8 +74,8 @@ model Permission {
   id          String   @id @default(cuid())
   code        String   @unique
   category    String
-  description String
-  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  description String   @db.Text
+  createdAt   DateTime @default(now()) @db.DateTime(3)
 
   rolePermissions RolePermission[]
 }
@@ -79,7 +83,7 @@ model Permission {
 model UserRole {
   userId     String
   roleId     String
-  assignedAt DateTime @default(now()) @db.Timestamptz(3)
+  assignedAt DateTime @default(now()) @db.DateTime(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
@@ -91,7 +95,7 @@ model UserRole {
 model RolePermission {
   roleId       String
   permissionId String
-  assignedAt   DateTime @default(now()) @db.Timestamptz(3)
+  assignedAt   DateTime @default(now()) @db.DateTime(3)
 
   role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
   permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
@@ -104,10 +108,10 @@ model RefreshSession {
   id           String    @id @default(cuid())
   userId       String
   tokenHash    String    @unique
-  expiresAt    DateTime  @db.Timestamptz(3)
-  revokedAt    DateTime? @db.Timestamptz(3)
+  expiresAt    DateTime  @db.DateTime(3)
+  revokedAt    DateTime? @db.DateTime(3)
   replacedById String?
-  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.DateTime(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -121,34 +125,34 @@ model SiteVisitReport {
   employeeId         String
   permitNumber       String
   siteName           String
-  siteAddress        String
+  siteAddress        String      @db.Text
   subCity            String
   woreda             String
-  purpose            String
-  notes              String?
-  completionNotes    String?
+  purpose            String      @db.Text
+  notes              String?     @db.Text
+  completionNotes    String?     @db.Text
   status             VisitStatus @default(in_progress)
-  startedAt          DateTime    @db.Timestamptz(3)
-  finishedAt         DateTime?   @db.Timestamptz(3)
-  cancelledAt        DateTime?   @db.Timestamptz(3)
-  cancelReason       String?
+  startedAt          DateTime    @db.DateTime(3)
+  finishedAt         DateTime?   @db.DateTime(3)
+  cancelledAt        DateTime?   @db.DateTime(3)
+  cancelReason       String?     @db.Text
   cancelledById      String?
-  forceClosedAt      DateTime?   @db.Timestamptz(3)
-  forceCloseReason   String?
+  forceClosedAt      DateTime?   @db.DateTime(3)
+  forceCloseReason   String?     @db.Text
   forceClosedById    String?
-  correctedAt        DateTime?   @db.Timestamptz(3)
-  correctionReason   String?
+  correctedAt        DateTime?   @db.DateTime(3)
+  correctionReason   String?     @db.Text
   correctedById      String?
-  originalStartedAt  DateTime?   @db.Timestamptz(3)
-  originalFinishedAt DateTime?   @db.Timestamptz(3)
+  originalStartedAt  DateTime?   @db.DateTime(3)
+  originalFinishedAt DateTime?   @db.DateTime(3)
   projectStepId      String?
-  deletedAt          DateTime?   @db.Timestamptz(3)
+  deletedAt          DateTime?   @db.DateTime(3)
   deletedById        String?
-  deleteReason       String?
-  createdAt          DateTime    @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime    @updatedAt @db.Timestamptz(3)
+  deleteReason       String?     @db.Text
+  createdAt          DateTime    @default(now()) @db.DateTime(3)
+  updatedAt          DateTime    @updatedAt @db.DateTime(3)
 
-  employee      User         @relation("EmployeeVisits", fields: [employeeId], references: [id], onDelete: Restrict)
+  employee      User         @relation("EmployeeVisits", fields: [employeeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   cancelledBy   User?        @relation("CancelledByUser", fields: [cancelledById], references: [id], onDelete: SetNull)
   forceClosedBy User?        @relation("ForceClosedByUser", fields: [forceClosedById], references: [id], onDelete: SetNull)
   correctedBy   User?        @relation("CorrectedByUser", fields: [correctedById], references: [id], onDelete: SetNull)
@@ -168,16 +172,16 @@ model Project {
   projectCode  String    @unique
   name         String
   permitNumber String
-  siteAddress  String
+  siteAddress  String    @db.Text
   subCity      String
   woreda       String
   totalSteps   Int
   createdById  String
-  deletedAt    DateTime? @db.Timestamptz(3)
+  deletedAt    DateTime? @db.DateTime(3)
   deletedById  String?
-  deleteReason String?
-  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
-  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+  deleteReason String?   @db.Text
+  createdAt    DateTime  @default(now()) @db.DateTime(3)
+  updatedAt    DateTime  @updatedAt @db.DateTime(3)
 
   createdBy User          @relation("ProjectCreator", fields: [createdById], references: [id], onDelete: Restrict)
   deletedBy User?         @relation("ProjectDeleter", fields: [deletedById], references: [id], onDelete: SetNull)
@@ -194,9 +198,9 @@ model ProjectStep {
   projectId    String
   stepNumber   Int
   title        String
-  deletedAt    DateTime? @db.Timestamptz(3)
+  deletedAt    DateTime? @db.DateTime(3)
   deletedById  String?
-  deleteReason String?
+  deleteReason String?   @db.Text
 
   project   Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
   deletedBy User?             @relation("ProjectStepDeleter", fields: [deletedById], references: [id], onDelete: SetNull)
@@ -214,9 +218,9 @@ model AuditLog {
   targetType String
   targetId   String?
   outcome    AuditOutcome @default(SUCCESS)
-  reason     String?
+  reason     String?      @db.Text
   metadata   Json?
-  occurredAt DateTime     @default(now()) @db.Timestamptz(3)
+  occurredAt DateTime     @default(now()) @db.DateTime(3)
 
   actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
 

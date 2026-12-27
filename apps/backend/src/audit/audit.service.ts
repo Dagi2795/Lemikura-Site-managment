@@ -74,7 +74,7 @@ export class AuditService {
     const where: Prisma.AuditLogWhereInput = {};
 
     if (filters.action) {
-      where.action = { contains: filters.action, mode: 'insensitive' };
+      where.action = { contains: filters.action };
     }
     if (filters.actorId) {
       where.actorId = filters.actorId;
@@ -84,11 +84,11 @@ export class AuditService {
     }
     if (filters.search) {
       where.OR = [
-        { action: { contains: filters.search, mode: 'insensitive' } },
-        { targetType: { contains: filters.search, mode: 'insensitive' } },
-        { targetId: { contains: filters.search, mode: 'insensitive' } },
-        { reason: { contains: filters.search, mode: 'insensitive' } },
-        { actor: { fullName: { contains: filters.search, mode: 'insensitive' } } },
+        { action: { contains: filters.search } },
+        { targetType: { contains: filters.search } },
+        { targetId: { contains: filters.search } },
+        { reason: { contains: filters.search } },
+        { actor: { fullName: { contains: filters.search } } },
       ];
     }
     if (filters.fromDate || filters.toDate) {

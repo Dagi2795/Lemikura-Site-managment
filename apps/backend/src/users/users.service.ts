@@ -48,9 +48,9 @@ export class UsersService {
     if (params.search?.trim()) {
       const q = params.search.trim();
       where.OR = [
-        { fullName: { contains: q, mode: 'insensitive' } },
-        { email: { contains: q, mode: 'insensitive' } },
-        { phoneE164: { contains: q, mode: 'insensitive' } },
+        { fullName: { contains: q } },
+        { email: { contains: q } },
+        { phoneE164: { contains: q } },
       ];
     }
 
