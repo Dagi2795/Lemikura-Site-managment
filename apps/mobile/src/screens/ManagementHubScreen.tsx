@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { DEFAULT_SUB_CITY, PERMISSION_KEYS } from '@repo/shared-types';
 import {
@@ -14,13 +14,14 @@ import {
 } from '../components/ui';
 import { hasAnyPermission, hasPermission, useAuthStore } from '../store/authStore';
 import { useResponsiveLayout } from '../theme/responsive';
-import { cardShadow, colors, radii, spacing } from '../theme/tokens';
+import { cardShadow, colors, radii, spacing, createThemedStyles } from '../theme/tokens';
 
 export function ManagementHubScreen({
   navigation,
 }: {
   navigation: { navigate: (route: string) => void };
 }) {
+  const styles = useStyles();
   const user = useAuthStore((s) => s.user);
   const primaryRole = user?.roles[0]?.name ?? 'Administrator';
   const { twoColWhenTablet } = useResponsiveLayout();
@@ -146,10 +147,12 @@ export function ManagementHubScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.background },
   heroCard: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.heroSurface,
+    borderWidth: 1,
+    borderColor: colors.heroBorder,
     borderRadius: radii.md,
     padding: spacing.md,
     flexDirection: 'row',
@@ -185,4 +188,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     flexShrink: 0,
   },
-});
+}));

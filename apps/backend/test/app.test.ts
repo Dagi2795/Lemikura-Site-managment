@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import test from 'node:test';
 import { ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { APP_NAME, DISPLAY_TIMEZONE, PERMISSION_KEYS } from '@repo/shared-types';
-import { AppController } from '../src/app.controller';
+import { AppController, compareAppVersions, findLatestVersionedApk } from '../src/app.controller';
 import { PermissionsGuard } from '../src/common/guards/permissions.guard';
 import { sanitizeAuditMetadata } from '../src/audit/audit.service';
 
@@ -81,4 +84,28 @@ test('sanitizeAuditMetadata strips sensitive credential and token keys recursive
   const nested = sanitized.nested as Record<string, unknown>;
   assert.equal('refreshToken' in nested, false);
   assert.equal(nested.subCity, 'Bole');
+});
+
+test('findLatestVersionedApk picks the highest Lemikura-Site_vX.Y.apk version numerically', () => {
+  assert.ok(compareAppVersions('1.9', '1.10') < 0);
+  assert.equal(compareAppVersions('1.0', '1.0.0'), 0);
+  assert.ok(compareAppVersions('2.0', '1.9.9') > 0);
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'lmk-apks-'));
+  try {
+    fs.writeFileSync(path.join(tmpDir, 'Lemikura-Site_v1.0.apk'), 'a');
+    fs.writeFileSync(path.join(tmpDir, 'Lemikura-Site_v1.2.apk'), 'ab');
+    fs.writeFileSync(path.join(tmpDir, 'Lemikura-Site_v1.9.apk'), 'abc');
+    fs.writeFileSync(path.join(tmpDir, 'Lemikura-Site_v1.10.apk'), 'abcd');
+    fs.writeFileSync(path.join(tmpDir, 'latest.apk'), 'ignored');
+    fs.writeFileSync(path.join(tmpDir, 'readme.txt'), 'ignored');
+
+    const latest = findLatestVersionedApk(tmpDir);
+    assert.ok(latest);
+    assert.equal(latest.fileName, 'Lemikura-Site_v1.10.apk');
+    assert.equal(latest.version, '1.10');
+    assert.equal(latest.sizeBytes, 4);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

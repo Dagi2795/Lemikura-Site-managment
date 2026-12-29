@@ -50,6 +50,16 @@ export class VisitsController {
     return this.visitsService.listMy(actor.id, query);
   }
 
+  @Get('my-report')
+  @RequirePermissions(PERMISSION_KEYS.REPORTS_READ_OWN)
+  listMyReport(
+    @CurrentUser() actor: AuthenticatedRequestUser,
+    @Query(new ZodValidationPipe(visitHistoryFilterSchema))
+    query: ReturnType<typeof visitHistoryFilterSchema.parse>,
+  ) {
+    return this.visitsService.listMy(actor.id, query);
+  }
+
   @Get('active')
   @RequirePermissions(PERMISSION_KEYS.VISITS_MONITOR)
   listActive(
@@ -90,8 +100,19 @@ export class VisitsController {
   }
 
   @Get(':id')
-  @RequirePermissions(PERMISSION_KEYS.VISITS_READ_OWN)
+  @RequirePermissions()
   getById(@Param('id') id: string, @CurrentUser() actor: AuthenticatedRequestUser) {
+    const canView =
+      actor.permissions.includes(PERMISSION_KEYS.VISITS_READ_OWN) ||
+      actor.permissions.includes(PERMISSION_KEYS.REPORTS_READ_OWN) ||
+      actor.permissions.includes(PERMISSION_KEYS.VISITS_READ_ALL) ||
+      actor.permissions.includes(PERMISSION_KEYS.VISITS_MONITOR) ||
+      actor.permissions.includes(PERMISSION_KEYS.VISITS_DELETE) ||
+      actor.permissions.includes(PERMISSION_KEYS.VISITS_RESTORE) ||
+      actor.permissions.includes(PERMISSION_KEYS.VISITS_PERMANENT_DELETE);
+    if (!canView) {
+      throw new ForbiddenException('You do not have permission to view site visit reports.');
+    }
     return this.visitsService.getById(id, actor);
   }
 

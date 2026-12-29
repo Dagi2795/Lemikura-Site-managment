@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PERMISSION_KEYS } from '@repo/shared-types';
@@ -21,14 +21,15 @@ import {
 } from '../components/ui';
 import { apiClient } from '../lib/api';
 import { hasPermission, useAuthStore } from '../store/authStore';
-import { useResponsiveLayout } from '../theme/responsive';
-import { colors, radii, spacing } from '../theme/tokens';
+import { useManualRefresh, useResponsiveLayout } from '../theme/responsive';
+import { colors, radii, spacing, createThemedStyles } from '../theme/tokens';
 
 export function RolesListScreen({
   navigation,
 }: {
   navigation: { navigate: (route: string, params?: Record<string, unknown>) => void };
 }) {
+  const styles = useStyles();
   const actor = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   const canCreate = hasPermission(actor, PERMISSION_KEYS.ROLES_CREATE);
@@ -70,6 +71,8 @@ export function RolesListScreen({
 
   const roles = query.data ?? [];
 
+  const manualRefresh = useManualRefresh(() => query.refetch());
+
   return (
     <View style={styles.root}>
       {canCreate ? (
@@ -87,7 +90,7 @@ export function RolesListScreen({
 
       <ResponsiveScrollBody
         refreshControl={
-          <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
+          <RefreshControl refreshing={manualRefresh.refreshing} onRefresh={manualRefresh.onRefresh} />
         }
       >
         <NoticeBanner
@@ -193,7 +196,7 @@ export function RolesListScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.background },
   rowBetween: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
   titleGroup: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 },
@@ -221,4 +224,4 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   statText: { fontSize: 11, fontWeight: '600', color: colors.onSurfaceVariant },
-});
+}));

@@ -2,19 +2,22 @@ import React, { useState } from 'react';
 import {
   Pressable,
   RefreshControl,
-  StyleSheet,
+  ScrollView,
   Text,
   View,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useQuery } from '@tanstack/react-query';
-import type { VisitStatus } from '@repo/shared-types';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { PERMISSION_KEYS, type VisitStatus } from '@repo/shared-types';
 import { formatAddisAbabaDateTime, formatDuration } from '@repo/validation';
 import {
   Badge,
+  Button,
   Card,
   Chip,
   IconBox,
+  ModalDialog,
+  NoticeBanner,
   ResponsiveGrid,
   ResponsiveScrollBody,
   SafeTopHeader,
@@ -22,19 +25,34 @@ import {
   StateNotice,
   VisitStatusBadge,
 } from '../components/ui';
-import { apiClient } from '../lib/api';
-import { useResponsiveLayout } from '../theme/responsive';
-import { colors, radii, spacing } from '../theme/tokens';
+import {
+  apiClient,
+  downloadAndShareVisitExport,
+  downloadVisitExportToDevice,
+} from '../lib/api';
+import { hasPermission, useAuthStore } from '../store/authStore';
+import { useManualRefresh, useResponsiveLayout } from '../theme/responsive';
+import { colors, radii, spacing, createThemedStyles } from '../theme/tokens';
 
 export function MyVisitsScreen({
   navigation,
 }: {
   navigation: { navigate: (route: string, params?: Record<string, unknown>) => void };
 }) {
+  const styles = useStyles();
+  const user = useAuthStore((s) => s.user);
+  const queryClient = useQueryClient();
+  const canExport = hasPermission(user, PERMISSION_KEYS.EXPORTS_CREATE);
   const { twoColWhenTablet } = useResponsiveLayout();
   const tabletCardFlex = twoColWhenTablet > 1 ? { flex: 1 } : undefined;
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<VisitStatus | undefined>(undefined);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [exportFeedback, setExportFeedback] = useState<{
+    kind: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   const query = useQuery({
     queryKey: ['visits', 'my', { search, status }],
@@ -47,7 +65,40 @@ export function MyVisitsScreen({
       }),
   });
 
+  async function runExport(mode: 'download' | 'share', format: 'csv' | 'pdf' | 'xlsx') {
+    setExportFeedback(null);
+    setBusyAction(`${mode}-${format}`);
+    const exportFilters = {
+      search: search.trim() || undefined,
+      status,
+    };
+    try {
+      if (mode === 'download') {
+        const saved = await downloadVisitExportToDevice(format, exportFilters);
+        setExportModalOpen(false);
+        setExportFeedback({
+          kind: 'success',
+          text: `Downloaded ${saved.fileName} to your device.`,
+        });
+      } else {
+        setExportModalOpen(false);
+        await downloadAndShareVisitExport(format, exportFilters);
+      }
+      await queryClient.invalidateQueries({ queryKey: ['auditLogs'] });
+    } catch (error) {
+      setExportModalOpen(false);
+      setExportFeedback({
+        kind: 'error',
+        text: error instanceof Error ? error.message : 'Export failed.',
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
   const items = query.data?.items ?? [];
+
+  const manualRefresh = useManualRefresh(() => query.refetch());
 
   return (
     <View style={styles.root}>
@@ -56,12 +107,23 @@ export function MyVisitsScreen({
         subtitle={`${query.data?.total ?? 0} total records · Ethiopian Time`}
         icon="history"
         tone="primary"
-        rightElement={<Badge label={`${query.data?.total ?? 0}`} variant="primary" />}
+        rightElement={
+          canExport ? (
+            <Button
+              label="Export"
+              icon="download"
+              compact
+              onPress={() => setExportModalOpen(true)}
+            />
+          ) : (
+            <Badge label={`${query.data?.total ?? 0}`} variant="primary" />
+          )
+        }
       />
 
       <ResponsiveScrollBody
         refreshControl={
-          <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
+          <RefreshControl refreshing={manualRefresh.refreshing} onRefresh={manualRefresh.onRefresh} />
         }
       >
         <View style={{ gap: spacing.sm }}>
@@ -70,7 +132,11 @@ export function MyVisitsScreen({
             onChangeText={setSearch}
             placeholder="Search site name or permit number..."
           />
-          <View style={styles.chipWrap}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipRow}
+          >
             <Chip label="All" icon="list-alt" selected={!status} onPress={() => setStatus(undefined)} />
             <Chip
               label="In Progress"
@@ -90,7 +156,14 @@ export function MyVisitsScreen({
               selected={status === 'cancelled'}
               onPress={() => setStatus('cancelled')}
             />
-          </View>
+          </ScrollView>
+          {exportFeedback ? (
+            <NoticeBanner
+              variant={exportFeedback.kind === 'success' ? 'success' : 'error'}
+              icon={exportFeedback.kind === 'success' ? 'check-circle' : 'error-outline'}
+              message={exportFeedback.text}
+            />
+          ) : null}
         </View>
         {query.isLoading ? (
           <StateNotice kind="loading" message="Loading visit history..." />
@@ -165,13 +238,55 @@ export function MyVisitsScreen({
           </ResponsiveGrid>
         )}
       </ResponsiveScrollBody>
+
+      <ModalDialog
+        visible={exportModalOpen}
+        title="Export My Reports"
+        subtitle={`${query.data?.total ?? 0} records${status ? ` · ${status.replace('_', ' ')}` : ''}`}
+        onClose={() => setExportModalOpen(false)}
+      >
+        <Button
+          label="Download PDF (Table Report)"
+          icon="picture-as-pdf"
+          loading={busyAction === 'download-pdf'}
+          onPress={() => void runExport('download', 'pdf')}
+        />
+        <Button
+          label="Download Excel (.xlsx)"
+          variant="accent"
+          icon="grid-on"
+          loading={busyAction === 'download-xlsx'}
+          onPress={() => void runExport('download', 'xlsx')}
+        />
+        <Button
+          label="Share PDF"
+          variant="secondary"
+          icon="share"
+          loading={busyAction === 'share-pdf'}
+          onPress={() => void runExport('share', 'pdf')}
+        />
+        <Button
+          label="Share Excel (.xlsx)"
+          variant="secondary"
+          icon="share"
+          loading={busyAction === 'share-xlsx'}
+          onPress={() => void runExport('share', 'xlsx')}
+        />
+        <Button
+          label="Download CSV"
+          variant="secondary"
+          icon="table-view"
+          loading={busyAction === 'download-csv'}
+          onPress={() => void runExport('download', 'csv')}
+        />
+      </ModalDialog>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.background },
-  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  chipRow: { flexDirection: 'row', gap: spacing.xs, paddingRight: spacing.sm },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1, minWidth: 0 },
   cardTitle: { fontSize: 15, fontWeight: '700', color: colors.onSurface },
@@ -192,4 +307,4 @@ const styles = StyleSheet.create({
   cardSub: { fontSize: 12, color: colors.onSurfaceVariant, flexShrink: 1 },
   durationText: { fontSize: 12, fontWeight: '700', color: colors.onSurface, fontVariant: ['tabular-nums'] },
   timeSub: { fontSize: 12, color: colors.onSurfaceVariant, flex: 1 },
-});
+}));

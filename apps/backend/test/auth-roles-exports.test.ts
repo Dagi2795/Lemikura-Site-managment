@@ -198,6 +198,20 @@ test('ExportsService generates EAT-labeled CSV and real PDF binary and audits ex
   };
 
   const service = new ExportsService(visitsMock as never, {
+    findAllForExport: async () => [
+      {
+        id: 'audit-1',
+        actorId: 'admin-1',
+        actorName: 'Tigist Alemu',
+        action: 'EXPORT_PDF_GENERATED',
+        targetType: 'SiteVisitExport',
+        targetId: null,
+        outcome: 'SUCCESS',
+        reason: null,
+        metadata: { format: 'pdf', rowCount: 1 },
+        occurredAt: '2026-12-02T07:15:00.000Z',
+      },
+    ],
     record: async (entry: { action: string }) => {
       actions.push(entry.action);
     },
@@ -209,7 +223,23 @@ test('ExportsService generates EAT-labeled CSV and real PDF binary and audits ex
 
   const pdf = await service.generateVisitsPdf({}, superActor);
   assert.equal(pdf.subarray(0, 4).toString('utf8'), '%PDF');
-  assert.deepEqual(actions, ['EXPORT_CSV_GENERATED', 'EXPORT_PDF_GENERATED']);
+
+  const auditPdf = await service.generateAuditLogsPdf({}, superActor);
+  assert.equal(auditPdf.subarray(0, 4).toString('utf8'), '%PDF');
+
+  const visitsXlsx = await service.generateVisitsExcel({}, superActor);
+  assert.equal(visitsXlsx.subarray(0, 2).toString('utf8'), 'PK');
+
+  const auditXlsx = await service.generateAuditLogsExcel({}, superActor);
+  assert.equal(auditXlsx.subarray(0, 2).toString('utf8'), 'PK');
+
+  assert.deepEqual(actions, [
+    'EXPORT_CSV_GENERATED',
+    'EXPORT_PDF_GENERATED',
+    'AUDIT_LOGS_EXPORTED_PDF',
+    'EXPORT_EXCEL_GENERATED',
+    'AUDIT_LOGS_EXPORTED_EXCEL',
+  ]);
 });
 
 test('UsersService softDelete moves user to Trash preserving visits, restore reactivates, permanentDelete respects history', async () => {

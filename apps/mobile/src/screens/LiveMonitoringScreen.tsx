@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -34,8 +34,8 @@ import {
 } from '../components/ui';
 import { apiClient } from '../lib/api';
 import { hasPermission, useAuthStore } from '../store/authStore';
-import { useDebouncedValue, useResponsiveLayout } from '../theme/responsive';
-import { colors, radii, spacing } from '../theme/tokens';
+import { useDebouncedValue, useManualRefresh, useResponsiveLayout } from '../theme/responsive';
+import { colors, radii, spacing, createThemedStyles } from '../theme/tokens';
 
 type InterventionKind = 'force-close' | 'cancel' | 'correct-time';
 type MonitorTab = 'whereabouts' | 'in_progress' | 'stale' | 'all' | 'completed' | 'cancelled';
@@ -45,6 +45,7 @@ export function LiveMonitoringScreen({
 }: {
   navigation: { navigate: (route: string, params?: Record<string, unknown>) => void };
 }) {
+  const styles = useStyles();
   const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   const { isCompact, twoColWhenTablet } = useResponsiveLayout();
@@ -164,6 +165,10 @@ export function LiveMonitoringScreen({
       ? `${whereaboutsQuery.data?.total ?? 0} employees · ${DEFAULT_SUB_CITY}`
       : `${visitsQuery.data?.total ?? 0} matching · Eth. Time`;
 
+  const manualRefresh = useManualRefresh(() =>
+    activeTab === 'whereabouts' ? whereaboutsQuery.refetch() : visitsQuery.refetch(),
+  );
+
   return (
     <View style={styles.root}>
       <SafeTopHeader
@@ -178,14 +183,8 @@ export function LiveMonitoringScreen({
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
-            refreshing={
-              activeTab === 'whereabouts'
-                ? whereaboutsQuery.isRefetching
-                : visitsQuery.isRefetching
-            }
-            onRefresh={() =>
-              void (activeTab === 'whereabouts' ? whereaboutsQuery.refetch() : visitsQuery.refetch())
-            }
+            refreshing={manualRefresh.refreshing}
+            onRefresh={manualRefresh.onRefresh}
           />
         }
       >
@@ -240,7 +239,7 @@ export function LiveMonitoringScreen({
         </View>
         {activeTab === 'whereabouts' && !whereaboutsQuery.isLoading && whereaboutsItems.length > 0 ? (
           <View style={styles.summaryStrip}>
-            <Card style={[styles.summaryTile, { borderColor: '#A7F3D0' }]}>
+            <Card style={[styles.summaryTile, { borderColor: colors.accentBorder }]}>
               <Text style={[styles.summaryNum, { color: colors.accent }]}>{onSiteCount}</Text>
               <Text style={styles.summaryLabel}>On Site Now</Text>
             </Card>
@@ -542,7 +541,7 @@ export function LiveMonitoringScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.background },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   summaryStrip: { flexDirection: 'row', gap: spacing.sm },
@@ -569,8 +568,8 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   siteStripActive: {
-    backgroundColor: '#F0FDF9',
-    borderColor: '#A7F3D0',
+    backgroundColor: colors.accentContainer,
+    borderColor: colors.accentBorder,
   },
   elapsedPill: {
     fontSize: 12,
@@ -592,4 +591,4 @@ const styles = StyleSheet.create({
   },
   actionBtn: { flex: 1, minWidth: 94, paddingHorizontal: 8 },
   actionBtnWrap: { minWidth: '46%' },
-});
+}));

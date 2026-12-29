@@ -11,7 +11,12 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { PERMISSION_KEYS } from '@repo/shared-types';
-import { createUserSchema, softDeleteSchema, updateUserSchema } from '@repo/validation';
+import {
+  adminResetPasswordSchema,
+  createUserSchema,
+  softDeleteSchema,
+  updateUserSchema,
+} from '@repo/validation';
 import { z } from 'zod';
 import {
   CurrentUser,
@@ -90,9 +95,11 @@ export class UsersController {
   @RequirePermissions(PERMISSION_KEYS.USERS_RESET_PASSWORD)
   resetPassword(
     @Param('id') id: string,
+    @Body(new ZodValidationPipe(adminResetPasswordSchema))
+    body: ReturnType<typeof adminResetPasswordSchema.parse> = {},
     @CurrentUser() actor: AuthenticatedRequestUser,
   ) {
-    return this.usersService.resetPassword(id, actor);
+    return this.usersService.resetPassword(id, actor, body);
   }
 
   @Delete(':id')

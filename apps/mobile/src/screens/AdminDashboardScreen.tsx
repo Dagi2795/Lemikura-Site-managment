@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { DEFAULT_SUB_CITY, PERMISSION_KEYS } from '@repo/shared-types';
@@ -32,14 +32,15 @@ import {
   downloadVisitExportToDevice,
 } from '../lib/api';
 import { hasPermission, useAuthStore } from '../store/authStore';
-import { useResponsiveLayout } from '../theme/responsive';
-import { colors, spacing } from '../theme/tokens';
+import { useManualRefresh, useResponsiveLayout } from '../theme/responsive';
+import { colors, spacing, createThemedStyles } from '../theme/tokens';
 
 export function AdminDashboardScreen({
   navigation,
 }: {
   navigation: { navigate: (route: string, params?: Record<string, unknown>) => void };
 }) {
+  const styles = useStyles();
   const user = useAuthStore((s) => s.user);
   const { isCompact, isTablet, twoColWhenTablet, scaleSize } = useResponsiveLayout();
   const tabletCardFlex = twoColWhenTablet > 1 ? { flex: 1 } : undefined;
@@ -88,7 +89,7 @@ export function AdminDashboardScreen({
     enabled: canAudit,
   });
 
-  async function runExport(mode: 'download' | 'share', format: 'pdf' | 'csv') {
+  async function runExport(mode: 'download' | 'share', format: 'pdf' | 'csv' | 'xlsx') {
     setExportStatus(null);
     setBusyExport(`${mode}-${format}`);
     try {
@@ -164,7 +165,7 @@ export function AdminDashboardScreen({
 
   const activeVisitsKpiCard = metrics ? (
     <Pressable style={styles.kpiTile} onPress={() => navigation.navigate('SiteVisitsTab')}>
-      <Card style={[styles.kpiCard, { borderColor: '#A7F3D0' }]}>
+      <Card style={[styles.kpiCard, { borderColor: colors.accentBorder }]}>
         <View style={styles.rowBetween}>
           <IconBox icon="engineering" tone="accent" size="sm" />
           <MaterialIcons name="chevron-right" size={18} color={colors.outline} />
@@ -180,6 +181,15 @@ export function AdminDashboardScreen({
     </Pressable>
   ) : null;
 
+  const manualRefresh = useManualRefresh(() =>
+    Promise.all([
+      metricsQuery.refetch(),
+      activeQuery.refetch(),
+      whereaboutsQuery.refetch(),
+      auditQuery.refetch(),
+    ]),
+  );
+
   return (
     <View style={styles.root}>
       <SafeTopHeader
@@ -194,17 +204,8 @@ export function AdminDashboardScreen({
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
-            refreshing={
-              metricsQuery.isRefetching ||
-              activeQuery.isRefetching ||
-              whereaboutsQuery.isRefetching
-            }
-            onRefresh={() => {
-              void metricsQuery.refetch();
-              void activeQuery.refetch();
-              void whereaboutsQuery.refetch();
-              void auditQuery.refetch();
-            }}
+            refreshing={manualRefresh.refreshing}
+            onRefresh={manualRefresh.onRefresh}
           />
         }
       >
@@ -455,16 +456,16 @@ export function AdminDashboardScreen({
       >
         <Button
           label="Download PDF (Table Report)"
-          icon="download"
+          icon="picture-as-pdf"
           loading={busyExport === 'download-pdf'}
           onPress={() => void runExport('download', 'pdf')}
         />
         <Button
-          label="Download CSV (Spreadsheet)"
-          variant="secondary"
-          icon="table-view"
-          loading={busyExport === 'download-csv'}
-          onPress={() => void runExport('download', 'csv')}
+          label="Download Excel (.xlsx)"
+          variant="accent"
+          icon="grid-on"
+          loading={busyExport === 'download-xlsx'}
+          onPress={() => void runExport('download', 'xlsx')}
         />
         <Button
           label="Share PDF"
@@ -474,26 +475,33 @@ export function AdminDashboardScreen({
           onPress={() => void runExport('share', 'pdf')}
         />
         <Button
-          label="Share CSV"
+          label="Share Excel (.xlsx)"
           variant="secondary"
           icon="share"
-          loading={busyExport === 'share-csv'}
-          onPress={() => void runExport('share', 'csv')}
+          loading={busyExport === 'share-xlsx'}
+          onPress={() => void runExport('share', 'xlsx')}
+        />
+        <Button
+          label="Download CSV"
+          variant="secondary"
+          icon="table-view"
+          loading={busyExport === 'download-csv'}
+          onPress={() => void runExport('download', 'csv')}
         />
       </ModalDialog>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.background },
   heroKpi: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    borderColor: '#A7F3D0',
+    borderColor: colors.accentBorder,
     borderWidth: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.surfaceLowest,
     gap: 8,
   },
   heroLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 },
@@ -516,4 +524,4 @@ const styles = StyleSheet.create({
   monoSub: { fontSize: 12, color: colors.onSurfaceVariant, fontVariant: ['tabular-nums'] },
   auditRow: { gap: 2 },
   auditAction: { fontSize: 13, fontWeight: '600', color: colors.onSurface },
-});
+}));

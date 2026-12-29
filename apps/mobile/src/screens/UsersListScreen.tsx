@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { PERMISSION_KEYS } from '@repo/shared-types';
@@ -17,8 +17,8 @@ import {
 } from '../components/ui';
 import { apiClient } from '../lib/api';
 import { hasAnyPermission, hasPermission, useAuthStore } from '../store/authStore';
-import { useResponsiveLayout } from '../theme/responsive';
-import { colors, spacing } from '../theme/tokens';
+import { useManualRefresh, useResponsiveLayout } from '../theme/responsive';
+import { colors, spacing, createThemedStyles } from '../theme/tokens';
 
 type ActiveFilter = 'all' | 'active' | 'disabled' | 'trash';
 
@@ -27,6 +27,7 @@ export function UsersListScreen({
 }: {
   navigation: { navigate: (route: string, params?: Record<string, unknown>) => void };
 }) {
+  const styles = useStyles();
   const actor = useAuthStore((s) => s.user);
   const canCreate = hasPermission(actor, PERMISSION_KEYS.USERS_CREATE);
   const canSeeTrash = hasAnyPermission(actor, [
@@ -58,11 +59,13 @@ export function UsersListScreen({
     return true;
   });
 
+  const manualRefresh = useManualRefresh(() => query.refetch());
+
   return (
     <View style={styles.root}>
       <ResponsiveScrollBody
         refreshControl={
-          <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
+          <RefreshControl refreshing={manualRefresh.refreshing} onRefresh={manualRefresh.onRefresh} />
         }
       >
         <View style={{ gap: spacing.sm }}>
@@ -156,7 +159,7 @@ export function UsersListScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.background },
   filterRow: {
     flexDirection: 'row',
@@ -171,4 +174,4 @@ const styles = StyleSheet.create({
   name: { fontSize: 15, fontWeight: '700', color: colors.onSurface },
   identity: { fontSize: 12, color: colors.onSurfaceVariant },
   roleBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, flex: 1, minWidth: 0 },
-});
+}));

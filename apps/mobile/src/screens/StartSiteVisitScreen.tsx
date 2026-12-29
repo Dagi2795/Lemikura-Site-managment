@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -28,12 +28,13 @@ import { apiClient } from '../lib/api';
 import type { RootStackParamList } from '../navigation/types';
 import { hasPermission, useAuthStore } from '../store/authStore';
 import { useDebouncedValue, useResponsiveLayout } from '../theme/responsive';
-import { colors, radii, spacing } from '../theme/tokens';
+import { colors, radii, spacing, createThemedStyles } from '../theme/tokens';
 
 export function StartSiteVisitScreen({
   route,
   navigation,
 }: NativeStackScreenProps<RootStackParamList, 'StartSiteVisit'>) {
+  const styles = useStyles();
   const prefill = route.params;
   const user = useAuthStore((s) => s.user);
   const canReadProjects = hasPermission(user, PERMISSION_KEYS.PROJECTS_READ);
@@ -56,6 +57,7 @@ export function StartSiteVisitScreen({
   const subCity = DEFAULT_SUB_CITY;
   const [woreda, setWoreda] = useState(prefill?.woreda ?? '');
   const [purpose, setPurpose] = useState(prefill?.purpose ?? '');
+  const [moneyRequested, setMoneyRequested] = useState('');
   const [notes, setNotes] = useState('');
   const [confirmVisible, setConfirmVisible] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
@@ -111,6 +113,7 @@ export function StartSiteVisitScreen({
       subCity,
       woreda,
       purpose,
+      moneyRequested,
       notes,
       projectStepId: selectedStepId,
     });
@@ -122,6 +125,7 @@ export function StartSiteVisitScreen({
         siteAddress: flat.siteAddress?.[0],
         woreda: flat.woreda?.[0],
         purpose: flat.purpose?.[0],
+        moneyRequested: flat.moneyRequested?.[0],
       });
       return;
     }
@@ -139,6 +143,7 @@ export function StartSiteVisitScreen({
         subCity,
         woreda,
         purpose,
+        moneyRequested,
         notes,
         projectStepId: selectedStepId,
       });
@@ -164,7 +169,7 @@ export function StartSiteVisitScreen({
   return (
     <KeyboardAvoidingView
       style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={80}
     >
       <ResponsiveScrollBody form keyboardShouldPersistTaps="handled">
@@ -227,9 +232,8 @@ export function StartSiteVisitScreen({
             error={fieldErrors.permitNumber}
           />
           <TextField
-            label="Site / project name"
+            label="Site / project name (Optional)"
             icon="business"
-            required
             placeholder="e.g. Ayat Commercial Annex"
             value={siteName}
             onChangeText={setSiteName}
@@ -281,6 +285,22 @@ export function StartSiteVisitScreen({
           />
 
           <TextField
+            label="Money requested / paid (ETB)"
+            icon="payments"
+            required
+            placeholder="e.g. 500.00"
+            keyboardType="decimal-pad"
+            value={moneyRequested}
+            onChangeText={(text) => {
+              setMoneyRequested(text);
+              if (fieldErrors.moneyRequested) {
+                setFieldErrors((prev) => ({ ...prev, moneyRequested: undefined }));
+              }
+            }}
+            error={fieldErrors.moneyRequested}
+          />
+
+          <TextField
             label="Visit notes (optional)"
             icon="notes"
             multiline
@@ -317,10 +337,22 @@ export function StartSiteVisitScreen({
       >
         <View style={styles.summaryBox}>
           <InfoRow label="Permit No." value={permitNumber.trim()} icon="confirmation-number" mono />
-          <InfoRow label="Site" value={siteName.trim()} icon="business" />
+          <InfoRow label="Site" value={siteName.trim() || permitNumber.trim()} icon="business" />
           <InfoRow label="Location" value={`${subCity}, Woreda ${woreda.trim()}`} icon="place" />
           <InfoRow label="Address" value={siteAddress.trim()} icon="signpost" />
-          <InfoRow label="Purpose" value={purpose.trim()} icon="assignment" hideDivider />
+          <InfoRow
+            label="Purpose"
+            value={purpose.trim()}
+            icon="assignment"
+          />
+          <InfoRow
+            label="Amount (ETB)"
+            value={`${moneyRequested.trim()} ETB`}
+            icon="payments"
+            mono
+            valueColor={colors.primary}
+            hideDivider
+          />
         </View>
       </ModalDialog>
 
@@ -411,7 +443,7 @@ export function StartSiteVisitScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.background },
   heroCard: {
     flexDirection: 'row',
@@ -428,7 +460,7 @@ const styles = StyleSheet.create({
     minHeight: 46,
     borderRadius: radii.default,
     borderWidth: 1,
-    borderColor: '#C7D2FE',
+    borderColor: colors.primaryBorder,
     backgroundColor: colors.primaryContainer,
     paddingHorizontal: 12,
     flexDirection: 'row',
@@ -457,4 +489,4 @@ const styles = StyleSheet.create({
   },
   pickerTitle: { fontSize: 14, fontWeight: '700', color: colors.onSurface },
   pickerSub: { fontSize: 12, color: colors.secondary },
-});
+}));

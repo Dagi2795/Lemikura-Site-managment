@@ -129,6 +129,7 @@ model SiteVisitReport {
   subCity            String
   woreda             String
   purpose            String      @db.Text
+  moneyRequested     Decimal?    @db.Decimal(12, 2)
   notes              String?     @db.Text
   completionNotes    String?     @db.Text
   status             VisitStatus @default(in_progress)

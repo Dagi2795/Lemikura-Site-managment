@@ -34,11 +34,33 @@ test('startSiteVisitSchema requires permitNumber, Lemi Kura subCity, woreda, and
     subCity: 'Lemi Kura',
     woreda: '03',
     purpose: 'Structural inspection',
+    moneyRequested: '1500.50',
   });
   assert.equal(parsed.permitNumber, 'AA-LK-2026-04182');
   assert.equal(parsed.subCity, 'Lemi Kura');
+  assert.equal(parsed.moneyRequested, 1500.5);
   assert.equal('latitude' in parsed, false);
   assert.equal('longitude' in parsed, false);
+
+  const withoutSiteName = startSiteVisitSchema.parse({
+    permitNumber: 'AA-LK-2026-04183',
+    siteAddress: 'Ayat Road',
+    subCity: 'Lemi Kura',
+    woreda: '03',
+    purpose: 'Structural inspection',
+    moneyRequested: 0,
+  });
+  assert.equal(withoutSiteName.siteName, '');
+
+  assert.throws(() =>
+    startSiteVisitSchema.parse({
+      permitNumber: 'AA-LK-2026-04184',
+      siteAddress: 'Ayat Road',
+      subCity: 'Lemi Kura',
+      woreda: '03',
+      purpose: 'Structural inspection',
+    }),
+  );
 
   assert.throws(() =>
     startSiteVisitSchema.parse({
@@ -48,6 +70,7 @@ test('startSiteVisitSchema requires permitNumber, Lemi Kura subCity, woreda, and
       subCity: 'Bole',
       woreda: '03',
       purpose: 'Inspection',
+      moneyRequested: 500,
     }),
   );
 });

@@ -41,6 +41,7 @@ export const PERMISSION_KEYS = {
   VISITS_FINISH_OWN: 'visits.finish_own',
   VISITS_CANCEL_OWN: 'visits.cancel_own',
   VISITS_READ_OWN: 'visits.read_own',
+  REPORTS_READ_OWN: 'reports.read_own',
   VISITS_MONITOR: 'visits.monitor',
   VISITS_READ_ALL: 'visits.read_all',
   VISITS_FORCE_CLOSE: 'visits.force_close',
@@ -195,6 +196,11 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
     description: 'View own site visit history and details',
   },
   {
+    code: PERMISSION_KEYS.REPORTS_READ_OWN,
+    category: 'Site Visits (Field)',
+    description: 'View own personal activity report (permits, sites, purposes, and times)',
+  },
+  {
     code: PERMISSION_KEYS.VISITS_MONITOR,
     category: 'Site Visits (Governance)',
     description: 'Monitor live active site visits across employees',
@@ -243,7 +249,7 @@ export const PERMISSION_CATALOG: readonly PermissionDefinition[] = [
   {
     code: PERMISSION_KEYS.EXPORTS_CREATE,
     category: 'Audit & Exports',
-    description: 'Generate and export permitted CSV/PDF site visit reports',
+    description: 'Export PDF/Excel/CSV reports (own visits only unless user also has visits.read_all)',
   },
   {
     code: PERMISSION_KEYS.PROJECTS_READ,
@@ -354,7 +360,7 @@ export interface CreateUserResponse {
 export interface ResetPasswordResponse {
   userId: string;
   temporaryPassword: string;
-  mustChangePassword: true;
+  mustChangePassword: boolean;
 }
 
 export interface RoleDetailDto extends RoleSummary {
@@ -381,6 +387,7 @@ export interface SiteVisitReportDto {
   subCity: string;
   woreda: string;
   purpose: string;
+  moneyRequested?: number | null;
   notes: string | null;
   completionNotes: string | null;
   status: VisitStatus;
@@ -537,4 +544,13 @@ export interface ProjectFilterParams {
   deletedOnly?: boolean;
   page?: number;
   pageSize?: number;
+}
+
+export interface AppVersionInfo {
+  latestVersion: string;
+  minSupportedVersion: string;
+  fileName?: string;
+  fileSizeBytes?: number;
+  releaseNotes?: string;
+  downloadUrl: string;
 }

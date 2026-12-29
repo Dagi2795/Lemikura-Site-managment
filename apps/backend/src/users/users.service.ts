@@ -323,13 +323,17 @@ export class UsersService {
   async resetPassword(
     id: string,
     actor: AuthenticatedRequestUser,
+    options?: { password?: string; mustChangePassword?: boolean },
   ): Promise<ResetPasswordResponse> {
     const existing = await this.prisma.user.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException('User not found.');
     }
 
-    const temporaryPassword = generateTemporaryPassword();
+    const customPassword = options?.password?.trim() || '';
+    const isCustom = customPassword.length > 0;
+    const temporaryPassword = isCustom ? customPassword : generateTemporaryPassword();
+    const mustChangePassword = options?.mustChangePassword ?? !isCustom;
     const passwordHash = await bcrypt.hash(temporaryPassword, 12);
 
     await this.prisma.$transaction(async (tx) => {
@@ -337,7 +341,7 @@ export class UsersService {
         where: { id },
         data: {
           passwordHash,
-          mustChangePassword: true,
+          mustChangePassword,
           tokenVersion: { increment: 1 },
         },
       });
@@ -354,13 +358,16 @@ export class UsersService {
       action: 'USER_PASSWORD_RESET_BY_ADMIN',
       targetType: 'User',
       targetId: id,
-      metadata: { mustChangePassword: true },
+      metadata: {
+        mustChangePassword,
+        mode: isCustom ? 'custom' : 'generated',
+      },
     });
 
     return {
       userId: id,
       temporaryPassword,
-      mustChangePassword: true,
+      mustChangePassword,
     };
   }
 

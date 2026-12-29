@@ -22,6 +22,8 @@ import { mapVisitToDto, visitInclude, type VisitWithRelations } from './visit-dt
 
 @Injectable()
 export class VisitsService {
+  private readonly lastReportViewLoggedAt = new Map<string, number>();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
@@ -42,11 +44,12 @@ export class VisitsService {
   async startVisit(
     input: {
       permitNumber: string;
-      siteName: string;
+      siteName?: string;
       siteAddress: string;
       subCity: string;
       woreda: string;
       purpose: string;
+      moneyRequested: number;
       notes?: string;
       projectStepId?: string;
     },
@@ -111,11 +114,12 @@ export class VisitsService {
             ticketNumber,
             employeeId: actor.id,
             permitNumber: input.permitNumber.trim(),
-            siteName: input.siteName.trim(),
+            siteName: input.siteName?.trim() || input.permitNumber.trim(),
             siteAddress: input.siteAddress.trim(),
             subCity,
             woreda: input.woreda.trim(),
             purpose: input.purpose.trim(),
+            moneyRequested: input.moneyRequested,
             notes: input.notes?.trim() || null,
             projectStepId: input.projectStepId ?? null,
             status: 'in_progress',
@@ -135,6 +139,9 @@ export class VisitsService {
           permitNumber: created.permitNumber,
           subCity: created.subCity,
           woreda: created.woreda,
+          ...(created.moneyRequested !== null && created.moneyRequested !== undefined
+            ? { moneyRequestedEtb: Number(created.moneyRequested) }
+            : {}),
           startedAtUtc: created.startedAt.toISOString(),
         },
       });
@@ -518,7 +525,8 @@ export class VisitsService {
 
     const canSeeTrash =
       actor.permissions.includes(PERMISSION_KEYS.VISITS_RESTORE) ||
-      actor.permissions.includes(PERMISSION_KEYS.VISITS_DELETE);
+      actor.permissions.includes(PERMISSION_KEYS.VISITS_DELETE) ||
+      actor.permissions.includes(PERMISSION_KEYS.VISITS_PERMANENT_DELETE);
 
     if (report.deletedAt && !canSeeTrash) {
       throw new NotFoundException('Site visit report not found.');
@@ -530,6 +538,26 @@ export class VisitsService {
 
     if (!canReadAll && report.employeeId !== actor.id) {
       throw new ForbiddenException('You do not have permission to view this report.');
+    }
+
+    // Audit report inspection (deduplicated 60s per actor+report so background polling doesn't spam)
+    const viewKey = `${actor.id}:${report.id}`;
+    const now = Date.now();
+    const prev = this.lastReportViewLoggedAt.get(viewKey) ?? 0;
+    if (now - prev >= 60_000) {
+      this.lastReportViewLoggedAt.set(viewKey, now);
+      await this.auditService.record({
+        actorId: actor.id,
+        action: 'VISIT_REPORT_VIEWED',
+        targetType: 'SiteVisitReport',
+        targetId: report.id,
+        metadata: {
+          ticketNumber: report.ticketNumber,
+          permitNumber: report.permitNumber,
+          ownerEmployeeId: report.employeeId,
+          viewedOwnReport: report.employeeId === actor.id,
+        },
+      });
     }
 
     return this.toDto(report);
@@ -742,10 +770,31 @@ export class VisitsService {
       ];
     }
     if (filters.fromDate || filters.toDate) {
-      where.startedAt = {
-        ...(filters.fromDate ? { gte: new Date(filters.fromDate) } : {}),
-        ...(filters.toDate ? { lte: new Date(filters.toDate) } : {}),
+      const existingFilter =
+        where.startedAt && typeof where.startedAt === 'object' && !(where.startedAt instanceof Date)
+          ? where.startedAt
+          : {};
+      const parseFilterDate = (raw: string, bound: 'start' | 'end'): Date | null => {
+        const trimmed = raw.trim();
+        if (!trimmed) return null;
+        // Bare YYYY-MM-DD dates are interpreted in Addis Ababa time (UTC+3)
+        if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+          const time = bound === 'start' ? '00:00:00.000' : '23:59:59.999';
+          const d = new Date(`${trimmed}T${time}+03:00`);
+          return Number.isNaN(d.getTime()) ? null : d;
+        }
+        const d = new Date(trimmed);
+        return Number.isNaN(d.getTime()) ? null : d;
       };
+      const from = filters.fromDate ? parseFilterDate(filters.fromDate, 'start') : null;
+      const to = filters.toDate ? parseFilterDate(filters.toDate, 'end') : null;
+      if (from || to) {
+        where.startedAt = {
+          ...existingFilter,
+          ...(from ? { gte: from } : {}),
+          ...(to ? { lte: to } : {}),
+        };
+      }
     }
     return where;
   }
