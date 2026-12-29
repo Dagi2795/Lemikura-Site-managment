@@ -6,19 +6,20 @@
     <title>Lemikura Site — Site Visit Tracking &amp; Access Management</title>
     <meta
       name="description"
-      content="Download the official Lemikura Site Android app for site visit tracking, project inspection steps, role-based access management, and reporting."
+      content="Lemikura Site (EthioSiteTrack) — All-mobile site visit tracking, construction project step management, role-based access control, audit logs, and CSV/PDF reporting for Lemi Kura Sub-City."
     />
     <style>
       :root {
         --bg: #f4f7fb;
         --surface: #ffffff;
-        --surface-soft: #eff5ff;
+        --surface-soft: #eff6ff;
         --ink: #0f172a;
         --muted: #475569;
         --line: #e2e8f0;
         --brand: #157efb;
-        --brand-dark: #0b63d1;
-        --accent: #0f766e;
+        --brand-dark: #0b5bc4;
+        --teal: #0f766e;
+        --teal-soft: #f0fdfa;
         --radius: 18px;
         --shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
       }
@@ -36,8 +37,8 @@
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
         color: var(--ink);
         background:
-          radial-gradient(900px 420px at 10% -10%, rgba(21, 126, 251, 0.14), transparent 60%),
-          radial-gradient(700px 380px at 95% 0%, rgba(15, 118, 110, 0.10), transparent 55%),
+          radial-gradient(960px 440px at 8% -8%, rgba(21, 126, 251, 0.14), transparent 60%),
+          radial-gradient(760px 380px at 96% 2%, rgba(15, 118, 110, 0.10), transparent 55%),
           var(--bg);
         line-height: 1.55;
         min-height: 100vh;
@@ -49,13 +50,13 @@
 
       .wrap {
         width: 100%;
-        max-width: 1040px;
+        max-width: 1080px;
         margin: 0 auto;
         padding: 0 20px;
       }
 
       header {
-        padding: 20px 0;
+        padding: 18px 0;
       }
 
       .nav {
@@ -63,6 +64,7 @@
         align-items: center;
         justify-content: space-between;
         gap: 16px;
+        flex-wrap: wrap;
       }
 
       .brand {
@@ -70,8 +72,8 @@
         align-items: center;
         gap: 12px;
         text-decoration: none;
-        font-weight: 700;
-        font-size: 1.05rem;
+        font-weight: 800;
+        font-size: 1.06rem;
         letter-spacing: -0.01em;
       }
 
@@ -86,6 +88,25 @@
         flex-shrink: 0;
       }
 
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        flex-wrap: wrap;
+      }
+
+      .nav-link {
+        text-decoration: none;
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: var(--muted);
+        transition: color 0.15s ease;
+      }
+
+      .nav-link:hover {
+        color: var(--brand-dark);
+      }
+
       .nav-status {
         display: inline-flex;
         align-items: center;
@@ -94,10 +115,10 @@
         border-radius: 999px;
         background: var(--surface);
         border: 1px solid var(--line);
-        color: var(--muted);
+        color: var(--ink);
         text-decoration: none;
-        font-size: 0.85rem;
-        font-weight: 600;
+        font-size: 0.84rem;
+        font-weight: 700;
         transition: border-color 0.15s ease, color 0.15s ease;
       }
 
@@ -115,17 +136,17 @@
       }
 
       .hero {
-        padding: 36px 0 32px;
+        padding: 20px 0 26px;
       }
 
       .hero-card {
         background: var(--surface);
         border: 1px solid var(--line);
         border-radius: 26px;
-        padding: 44px 36px;
+        padding: 42px 36px;
         box-shadow: var(--shadow);
         display: grid;
-        grid-template-columns: minmax(0, 1.35fr) minmax(240px, 0.65fr);
+        grid-template-columns: minmax(0, 1.38fr) minmax(250px, 0.62fr);
         gap: 32px;
         align-items: center;
       }
@@ -141,21 +162,21 @@
         font-size: 0.82rem;
         font-weight: 700;
         letter-spacing: 0.01em;
-        margin-bottom: 18px;
+        margin-bottom: 16px;
       }
 
       h1 {
         margin: 0 0 14px;
-        font-size: clamp(2rem, 4vw, 2.85rem);
-        line-height: 1.12;
+        font-size: clamp(2rem, 4vw, 2.9rem);
+        line-height: 1.1;
         letter-spacing: -0.03em;
       }
 
       .lead {
-        margin: 0 0 28px;
-        font-size: 1.05rem;
+        margin: 0 0 26px;
+        font-size: 1.04rem;
         color: var(--muted);
-        max-width: 560px;
+        max-width: 590px;
       }
 
       .actions {
@@ -174,7 +195,7 @@
         border-radius: 14px;
         text-decoration: none;
         font-weight: 700;
-        font-size: 0.98rem;
+        font-size: 0.96rem;
         transition: transform 0.14s ease, box-shadow 0.14s ease, background 0.14s ease, border-color 0.14s ease;
       }
 
@@ -217,11 +238,11 @@
         padding: 24px;
         display: flex;
         flex-direction: column;
-        gap: 16px;
+        gap: 14px;
       }
 
       .spec-title {
-        font-size: 0.82rem;
+        font-size: 0.78rem;
         text-transform: uppercase;
         letter-spacing: 0.08em;
         color: #94a3b8;
@@ -230,7 +251,7 @@
 
       .spec-list {
         display: grid;
-        gap: 12px;
+        gap: 11px;
       }
 
       .spec-row {
@@ -239,7 +260,7 @@
         gap: 12px;
         padding-bottom: 10px;
         border-bottom: 1px solid rgba(148, 163, 184, 0.18);
-        font-size: 0.92rem;
+        font-size: 0.9rem;
       }
 
       .spec-row:last-child {
@@ -257,29 +278,71 @@
       }
 
       section {
-        padding: 20px 0;
+        padding: 26px 0;
       }
 
       .section-head {
-        margin-bottom: 18px;
+        margin-bottom: 20px;
+      }
+
+      .eyebrow {
+        display: inline-block;
+        font-size: 0.78rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--brand-dark);
+        margin-bottom: 6px;
       }
 
       .section-head h2 {
         margin: 0 0 6px;
-        font-size: 1.5rem;
+        font-size: clamp(1.45rem, 2.6vw, 1.85rem);
         letter-spacing: -0.02em;
       }
 
       .section-head p {
         margin: 0;
         color: var(--muted);
-        font-size: 0.96rem;
+        font-size: 0.97rem;
+        max-width: 720px;
       }
 
       .grid-4 {
         display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+      }
+
+      .grid-2 {
+        display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 16px;
+      }
+
+      .value-tile {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 18px;
+      }
+
+      .value-tile h3 {
+        margin: 0 0 5px;
+        font-size: 0.98rem;
+        color: var(--ink);
+      }
+
+      .value-tile p {
+        margin: 0;
+        font-size: 0.88rem;
+        color: var(--muted);
       }
 
       .card {
@@ -301,63 +364,121 @@
         margin-bottom: 14px;
       }
 
+      .icon-box.teal {
+        background: var(--teal-soft);
+        color: var(--teal);
+      }
+
       .card h3 {
-        margin: 0 0 6px;
-        font-size: 1.05rem;
+        margin: 0 0 7px;
+        font-size: 1.06rem;
       }
 
       .card p {
         margin: 0;
         color: var(--muted);
-        font-size: 0.93rem;
+        font-size: 0.92rem;
       }
 
-      .steps {
+      .feature-list {
+        margin: 12px 0 0;
+        padding: 0;
+        list-style: none;
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 16px;
+        gap: 6px;
+        font-size: 0.87rem;
+        color: #334155;
+      }
+
+      .feature-list li {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+      }
+
+      .check {
+        color: var(--teal);
+        font-weight: 800;
+        line-height: 1.3;
+        flex-shrink: 0;
       }
 
       .step-num {
-        width: 30px;
-        height: 30px;
+        width: 32px;
+        height: 32px;
         border-radius: 999px;
         background: var(--brand);
         color: #ffffff;
         display: inline-grid;
         place-items: center;
-        font-weight: 700;
-        font-size: 0.88rem;
+        font-weight: 800;
+        font-size: 0.9rem;
         margin-bottom: 12px;
       }
 
-      .roles {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-        margin-top: 14px;
+      .role-tag {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.76rem;
+        font-weight: 700;
+        background: var(--surface-soft);
+        color: var(--brand-dark);
+        margin-bottom: 10px;
       }
 
-      .pill {
-        padding: 8px 14px;
-        border-radius: 999px;
-        background: var(--surface);
-        border: 1px solid var(--line);
-        font-size: 0.88rem;
-        font-weight: 600;
-        color: var(--ink);
+      .role-tag.admin {
+        background: #fef3c7;
+        color: #92400e;
+      }
+
+      .role-tag.super {
+        background: #ede9fe;
+        color: #5b21b6;
+      }
+
+      .role-tag.officer {
+        background: var(--teal-soft);
+        color: var(--teal);
+      }
+
+      .cta-banner {
+        background: linear-gradient(135deg, #0f172a, #1e3a8a);
+        color: #ffffff;
+        border-radius: 24px;
+        padding: 34px 32px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        flex-wrap: wrap;
+        box-shadow: var(--shadow);
+        margin-top: 10px;
+      }
+
+      .cta-banner h2 {
+        margin: 0 0 6px;
+        font-size: 1.5rem;
+        letter-spacing: -0.02em;
+      }
+
+      .cta-banner p {
+        margin: 0;
+        color: #cbd5e1;
+        font-size: 0.96rem;
+        max-width: 560px;
       }
 
       footer {
-        padding: 36px 0 42px;
+        padding: 30px 0 42px;
         color: var(--muted);
-        font-size: 0.88rem;
+        font-size: 0.87rem;
         display: flex;
         flex-wrap: wrap;
         justify-content: space-between;
         gap: 12px;
         border-top: 1px solid var(--line);
-        margin-top: 26px;
+        margin-top: 32px;
       }
 
       footer a {
@@ -370,15 +491,34 @@
         text-decoration: underline;
       }
 
-      @media (max-width: 820px) {
-        .hero-card {
-          grid-template-columns: 1fr;
-          padding: 30px 22px;
+      @media (max-width: 920px) {
+        .grid-4 {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
         }
 
-        .steps,
-        .grid-4 {
+        .grid-3 {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      @media (max-width: 780px) {
+        .hero-card {
           grid-template-columns: 1fr;
+          padding: 28px 22px;
+        }
+
+        .grid-4,
+        .grid-3,
+        .grid-2 {
+          grid-template-columns: 1fr;
+        }
+
+        .nav-links {
+          gap: 12px;
+        }
+
+        .cta-banner {
+          padding: 26px 22px;
         }
       }
     </style>
@@ -395,10 +535,17 @@
           </span>
           <span>Lemikura Site</span>
         </a>
-        <a class="nav-status" href="/health">
-          <span class="dot" aria-hidden="true"></span>
-          <span>API Status</span>
-        </a>
+        <nav class="nav-links" aria-label="Primary navigation">
+          <a class="nav-link" href="#why">Why It Matters</a>
+          <a class="nav-link" href="#features">Features</a>
+          <a class="nav-link" href="#workflow">How It Works</a>
+          <a class="nav-link" href="#roles">Roles</a>
+          <a class="nav-link" href="#install">Install</a>
+          <a class="nav-status" href="/health">
+            <span class="dot" aria-hidden="true"></span>
+            <span>API Status</span>
+          </a>
+        </nav>
       </div>
     </header>
 
@@ -406,10 +553,10 @@
       <section class="hero">
         <div class="hero-card">
           <div>
-            <div class="badge">Lemi Kura Sub-City &middot; Android App</div>
-            <h1>Site Visit Tracking &amp; Access Management</h1>
+            <div class="badge">Lemi Kura Sub-City &middot; EthioSiteTrack Mobile System</div>
+            <h1>Digital Site Visit Tracking &amp; Field Access Governance</h1>
             <p class="lead">
-              An all-mobile field operations platform for managing construction site inspections, multi-step projects, role-based access, and audit-ready reporting in one secure app.
+              <strong>Lemikura Site</strong> replaces paper logs and scattered messages with one secure Android app. Field inspectors track every site visit and project step in real time, officers monitor whereabouts and export reports, and administrators control users, roles, and audit trails &mdash; all from mobile.
             </p>
             <div class="actions">
               <a class="btn btn-primary" href="/download">
@@ -420,15 +567,15 @@
                 </svg>
                 Download Android APK
               </a>
-              <a class="btn btn-secondary" href="#install">How to install</a>
+              <a class="btn btn-secondary" href="#features">Explore all features</a>
             </div>
             <p class="hint">
-              Official direct download hosted on <strong>lemikura-site-managment.et</strong>. Sign in with the account issued by your administrator.
+              Direct official download from <strong>lemikura-site-managment.et</strong> &mdash; no web dashboard required. Sign in with the account provided by your administrator.
             </p>
           </div>
 
-          <aside class="spec-card" aria-label="App details">
-            <div class="spec-title">Release Info</div>
+          <aside class="spec-card" aria-label="System information">
+            <div class="spec-title">System Overview</div>
             <div class="spec-list">
               <div class="spec-row">
                 <span class="spec-key">App Name</span>
@@ -443,24 +590,55 @@
                 <span class="spec-val">0.1.0</span>
               </div>
               <div class="spec-row">
+                <span class="spec-key">Coverage</span>
+                <span class="spec-val">Lemi Kura Sub-City</span>
+              </div>
+              <div class="spec-row">
                 <span class="spec-key">Timezone</span>
                 <span class="spec-val">Addis Ababa (EAT)</span>
               </div>
               <div class="spec-row">
-                <span class="spec-key">Connection</span>
-                <span class="spec-val">HTTPS Secured</span>
+                <span class="spec-key">Security</span>
+                <span class="spec-val">HTTPS &middot; JWT RBAC</span>
               </div>
             </div>
           </aside>
         </div>
       </section>
 
-      <section>
+      <section id="why">
         <div class="section-head">
-          <h2>What it does</h2>
-          <p>Built for field inspectors, office officers, and administrators working together from mobile.</p>
+          <span class="eyebrow">Why It Is Useful</span>
+          <h2>Built to solve everyday field-inspection problems</h2>
+          <p>Everything stays searchable, timestamped, accountable, and accessible right from an Android phone.</p>
         </div>
         <div class="grid-4">
+          <article class="value-tile">
+            <h3>Full Accountability</h3>
+            <p>Every visit receives a unique ticket (<code>LK-TKT-...</code>), exact EAT timestamp, and permanent audit record &mdash; even if times are corrected later.</p>
+          </article>
+          <article class="value-tile">
+            <h3>Live Team Visibility</h3>
+            <p>Officers instantly see which employees are currently on-site or off-site, active permits, and visits running longer than 4 hours.</p>
+          </article>
+          <article class="value-tile">
+            <h3>No Paperwork Chaos</h3>
+            <p>Replace manual sheets and chat updates with searchable permits, woredas, project steps, and one-tap PDF &amp; CSV exports.</p>
+          </article>
+          <article class="value-tile">
+            <h3>Protected Data</h3>
+            <p>Role-based permissions limit who sees or edits what, while Trash &amp; Restore prevents accidental permanent data loss.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="features">
+        <div class="section-head">
+          <span class="eyebrow">Complete Feature Set</span>
+          <h2>Everything included in the platform</h2>
+          <p>Every workflow operates cleanly through the mobile app backed by a secure REST API and MySQL database.</p>
+        </div>
+        <div class="grid-3">
           <article class="card">
             <div class="icon-box" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -469,28 +647,62 @@
               </svg>
             </div>
             <h3>Site Visit Tracking</h3>
-            <p>Start, finish, or cancel active inspections with unique ticket numbers, permit references, and Addis Ababa timestamps.</p>
+            <p>Complete end-to-end inspection lifecycle designed to prevent duplicate active visits.</p>
+            <ul class="feature-list">
+              <li><span class="check">&#10003;</span><span>Start, finish, and cancel visits with notes &amp; reasons</span></li>
+              <li><span class="check">&#10003;</span><span>Unique ticket numbers (<code>LK-TKT-000001</code>)</span></li>
+              <li><span class="check">&#10003;</span><span>One active in-progress visit per employee enforced by database</span></li>
+              <li><span class="check">&#10003;</span><span>Permit number, site address, sub-city &amp; woreda filtering</span></li>
+            </ul>
           </article>
 
           <article class="card">
-            <div class="icon-box" aria-hidden="true">
+            <div class="icon-box teal" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M9 11l3 3L22 4" />
                 <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
               </svg>
             </div>
             <h3>Projects &amp; Inspection Steps</h3>
-            <p>Organize sites into multi-step projects with project codes, woreda details, and step-by-step inspection progress.</p>
+            <p>Structure construction inspections into clear multi-step progress tracks.</p>
+            <ul class="feature-list">
+              <li><span class="check">&#10003;</span><span>Create projects with unique codes (<code>LK-PRJ-000001</code>)</span></li>
+              <li><span class="check">&#10003;</span><span>Link each visit directly to an inspection step</span></li>
+              <li><span class="check">&#10003;</span><span>Blocks duplicate visits on active or completed steps</span></li>
+              <li><span class="check">&#10003;</span><span>Rename steps, adjust step counts, and track status</span></li>
+            </ul>
           </article>
 
           <article class="card">
             <div class="icon-box" aria-hidden="true">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12h4l3-8 4 16 3-8h4" />
+              </svg>
+            </div>
+            <h3>Monitoring &amp; Governance</h3>
+            <p>Real-time oversight tools so officers and admins can step in when needed.</p>
+            <ul class="feature-list">
+              <li><span class="check">&#10003;</span><span>Dashboard metrics &amp; live employee whereabouts</span></li>
+              <li><span class="check">&#10003;</span><span>Filter overdue visits running over 4 hours</span></li>
+              <li><span class="check">&#10003;</span><span>Force-close or cancel any visit with a logged reason</span></li>
+              <li><span class="check">&#10003;</span><span>Timestamp corrections preserve original start/finish times</span></li>
+            </ul>
+          </article>
+
+          <article class="card">
+            <div class="icon-box teal" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
               </svg>
             </div>
-            <h3>Role-Based Access Control</h3>
-            <p>Secure JWT authentication with refresh-token rotation and granular permissions tailored to each operational role.</p>
+            <h3>Users, Roles &amp; Security</h3>
+            <p>Enterprise authentication and fine-grained permission management.</p>
+            <ul class="feature-list">
+              <li><span class="check">&#10003;</span><span>Sign in with email or Ethiopian phone (<code>+251</code>)</span></li>
+              <li><span class="check">&#10003;</span><span>JWT auth with rotating refresh tokens &amp; revocation</span></li>
+              <li><span class="check">&#10003;</span><span>Forced password change on first sign-in &amp; admin resets</span></li>
+              <li><span class="check">&#10003;</span><span>4 built-in roles plus custom permission-based roles</span></li>
+            </ul>
           </article>
 
           <article class="card">
@@ -502,48 +714,145 @@
                 <path d="M8 17h5" />
               </svg>
             </div>
-            <h3>Audit Logs &amp; Reports</h3>
-            <p>Full activity history, Trash/restore governance for deleted records, and downloadable reports for office review.</p>
+            <h3>PDF &amp; CSV Reports + Audit Log</h3>
+            <p>Instant reporting for meetings, archiving, and compliance reviews.</p>
+            <ul class="feature-list">
+              <li><span class="check">&#10003;</span><span>Export filtered visit reports to <strong>CSV</strong> or <strong>PDF</strong></span></li>
+              <li><span class="check">&#10003;</span><span>Share downloaded reports directly from your phone</span></li>
+              <li><span class="check">&#10003;</span><span>Full audit log of actions, actors, outcomes &amp; reasons</span></li>
+              <li><span class="check">&#10003;</span><span>Automatic masking of passwords &amp; tokens in audit metadata</span></li>
+            </ul>
+          </article>
+
+          <article class="card">
+            <div class="icon-box teal" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 6h18" />
+                <path d="M8 6V4h8v2" />
+                <path d="M19 6l-1 14H6L5 6" />
+                <path d="M10 11v6" />
+                <path d="M14 11v6" />
+              </svg>
+            </div>
+            <h3>Trash, Restore &amp; Safety</h3>
+            <p>Recover accidental deletions without breaking linked historical records.</p>
+            <ul class="feature-list">
+              <li><span class="check">&#10003;</span><span>Soft-delete Trash for Users, Projects, Steps &amp; Visits</span></li>
+              <li><span class="check">&#10003;</span><span>One-tap restore keeps linked visits and history intact</span></li>
+              <li><span class="check">&#10003;</span><span>Permanent deletion reserved strictly for Super Admin</span></li>
+              <li><span class="check">&#10003;</span><span>Every delete/restore action records who did it and why</span></li>
+            </ul>
           </article>
         </div>
+      </section>
 
-        <div class="roles" aria-label="Supported roles">
-          <span class="pill">Employee</span>
-          <span class="pill">Office Officer</span>
-          <span class="pill">Admin</span>
-          <span class="pill">Super Admin</span>
+      <section id="workflow">
+        <div class="section-head">
+          <span class="eyebrow">How It Works</span>
+          <h2>Simple daily workflow from field to office</h2>
+          <p>Four straightforward steps keep every construction inspection organized from start to finish.</p>
+        </div>
+        <div class="grid-4">
+          <article class="card">
+            <span class="step-num">1</span>
+            <h3>Create Project</h3>
+            <p>Set up a construction project with its permit number, address, woreda, and required inspection steps.</p>
+          </article>
+          <article class="card">
+            <span class="step-num">2</span>
+            <h3>Start Site Visit</h3>
+            <p>Field employee selects the site/step and taps Start. A unique ticket and EAT timestamp are recorded instantly.</p>
+          </article>
+          <article class="card">
+            <span class="step-num">3</span>
+            <h3>Monitor Live</h3>
+            <p>Officers track on-site staff, check overdue visits (&gt;4h), and handle force-closures or time corrections if needed.</p>
+          </article>
+          <article class="card">
+            <span class="step-num">4</span>
+            <h3>Finish &amp; Export</h3>
+            <p>Employee completes the visit with notes. Officers review the audit trail and export PDF or CSV reports anytime.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="roles">
+        <div class="section-head">
+          <span class="eyebrow">Access Levels</span>
+          <h2>Tailored views for every role</h2>
+          <p>All workflows run inside the same Android app &mdash; screens and actions automatically match each user&rsquo;s permissions.</p>
+        </div>
+        <div class="grid-2">
+          <article class="card">
+            <span class="role-tag">Employee</span>
+            <h3>Field Inspector</h3>
+            <p>Starts, finishes, and cancels their own site visits, views their own visit history, creates projects, and tracks their assigned inspections.</p>
+          </article>
+          <article class="card">
+            <span class="role-tag officer">Office Officer</span>
+            <h3>Monitoring &amp; Reporting</h3>
+            <p>Monitors live employee whereabouts across all projects, views every visit and audit log, updates project steps, and exports PDF/CSV reports.</p>
+          </article>
+          <article class="card">
+            <span class="role-tag admin">Admin</span>
+            <h3>Operations &amp; User Manager</h3>
+            <p>Manages user accounts, password resets, and role assignments; force-closes or corrects visit times; and manages Trash/restore governance.</p>
+          </article>
+          <article class="card">
+            <span class="role-tag super">Super Admin</span>
+            <h3>Full System Governance</h3>
+            <p>Holds full catalog permissions, manages custom roles, oversees complete audit trails, and is the only role permitted to permanently delete items from Trash.</p>
+          </article>
         </div>
       </section>
 
       <section id="install">
         <div class="section-head">
-          <h2>How to install &amp; use</h2>
-          <p>Takes less than a minute on any Android phone.</p>
+          <span class="eyebrow">Get Started</span>
+          <h2>Install on your Android phone in 3 steps</h2>
+          <p>Hosted directly on <strong>lemikura-site-managment.et</strong> over HTTPS.</p>
         </div>
-        <div class="steps">
+        <div class="grid-3">
           <article class="card">
             <span class="step-num">1</span>
             <h3>Download the APK</h3>
-            <p>Tap <strong>Download Android APK</strong> above to save the latest release directly from this server.</p>
+            <p>Tap <strong>Download Android APK</strong> to save the latest <code>Lemikura-Site-latest.apk</code> straight from our server.</p>
           </article>
           <article class="card">
             <span class="step-num">2</span>
-            <h3>Install the app</h3>
-            <p>Open the downloaded file. If Android asks, allow <strong>Install unknown apps</strong> for your browser.</p>
+            <h3>Allow &amp; Install</h3>
+            <p>Open the downloaded file. If prompted by Android, enable <strong>Install unknown apps</strong> for your browser and tap Install.</p>
           </article>
           <article class="card">
             <span class="step-num">3</span>
-            <h3>Sign in &amp; start</h3>
-            <p>Open <strong>Lemikura Site</strong> and sign in with the email/phone and password from your administrator.</p>
+            <h3>Sign In &amp; Work</h3>
+            <p>Log in with your email or Ethiopian phone (<code>+251</code>) and password from your administrator. You will be asked to set your own password on first login.</p>
           </article>
+        </div>
+
+        <div class="cta-banner">
+          <div>
+            <h2>Ready to use Lemikura Site?</h2>
+            <p>Download the latest Android release directly from our secure server and start tracking site visits in real time.</p>
+          </div>
+          <a class="btn btn-primary" href="/download">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12" />
+              <path d="m7 10 5 5 5-5" />
+              <path d="M5 21h14" />
+            </svg>
+            Download Android APK
+          </a>
         </div>
       </section>
     </main>
 
     <div class="wrap">
       <footer>
-        <span>&copy; 2026 Lemikura Site &mdash; Site Visit Tracking &amp; Access Management</span>
+        <span>&copy; 2026 Lemikura Site (EthioSiteTrack) &mdash; Site Visit Tracking &amp; Access Management</span>
         <span>
+          <a href="#features">Features</a>
+          &nbsp;&middot;&nbsp;
           <a href="/download">Download APK</a>
           &nbsp;&middot;&nbsp;
           <a href="/health">Health Check</a>
