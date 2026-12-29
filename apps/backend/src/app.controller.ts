@@ -1,7 +1,8 @@
+import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Response } from 'express';
-import { Controller, Get, Res } from '@nestjs/common';
+import { Controller, Get, NotFoundException, Param, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { APP_NAME, createHealthPayload, type HealthResponse } from '@repo/shared-types';
 import { Public } from './common/decorators/auth.decorators';
@@ -18,6 +19,15 @@ function resolvePublicDir(): string {
     }
   }
   return candidates[0]!;
+}
+
+function isValidHealthToken(provided: string | undefined): boolean {
+  const expected = process.env.HEALTH_CHECK_TOKEN?.trim();
+  if (!expected || !provided) return false;
+  const expectedBuf = Buffer.from(expected, 'utf8');
+  const providedBuf = Buffer.from(provided, 'utf8');
+  if (expectedBuf.length !== providedBuf.length) return false;
+  return crypto.timingSafeEqual(expectedBuf, providedBuf);
 }
 
 @ApiTags('health')
@@ -67,9 +77,16 @@ export class AppController {
     stream.pipe(res);
   }
 
-  @Get('health')
-  @Public()
   getHealth(): HealthResponse {
     return createHealthPayload(`${APP_NAME}-backend`);
+  }
+
+  @Get('internal/health/:token')
+  @Public()
+  getPrivateHealth(@Param('token') token: string): HealthResponse {
+    if (!isValidHealthToken(token)) {
+      throw new NotFoundException();
+    }
+    return this.getHealth();
   }
 }

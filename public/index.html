@@ -114,32 +114,24 @@
         color: var(--brand-dark);
       }
 
-      .nav-status {
+      .nav-cta {
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        padding: 7px 14px;
+        padding: 8px 15px;
         border-radius: 999px;
-        background: var(--surface);
-        border: 1px solid var(--line);
-        color: var(--ink);
+        background: linear-gradient(135deg, var(--brand), var(--brand-dark));
+        color: #ffffff;
         text-decoration: none;
-        font-size: 0.84rem;
+        font-size: 0.85rem;
         font-weight: 700;
-        transition: border-color 0.15s ease, color 0.15s ease;
+        box-shadow: 0 8px 18px rgba(21, 126, 251, 0.24);
+        transition: transform 0.14s ease, box-shadow 0.14s ease;
       }
 
-      .nav-status:hover {
-        border-color: #93c5fd;
-        color: var(--brand-dark);
-      }
-
-      .dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: #16a34a;
-        box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+      .nav-cta:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 12px 24px rgba(21, 126, 251, 0.32);
       }
 
       .hero {
@@ -549,10 +541,7 @@
           <a class="nav-link" href="#workflow">How It Works</a>
           <a class="nav-link" href="#roles">Roles</a>
           <a class="nav-link" href="#install">Install</a>
-          <a class="nav-status" href="/health">
-            <span class="dot" aria-hidden="true"></span>
-            <span>API Status</span>
-          </a>
+          <a class="nav-cta" href="/download">Download APK</a>
         </nav>
       </div>
     </header>
@@ -862,8 +851,6 @@
           <a href="#features">Features</a>
           &nbsp;&middot;&nbsp;
           <a href="/download">Download APK</a>
-          &nbsp;&middot;&nbsp;
-          <a href="/health">Health Check</a>
         </span>
       </footer>
     </div>
