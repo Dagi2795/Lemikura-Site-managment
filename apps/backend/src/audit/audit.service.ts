@@ -49,6 +49,8 @@ export interface RecordAuditInput {
 
 @Injectable()
 export class AuditService {
+  private readonly lastViewLoggedAt = new Map<string, number>();
+
   constructor(private readonly prisma: PrismaService) {}
 
   async record(input: RecordAuditInput): Promise<void> {
@@ -65,12 +67,7 @@ export class AuditService {
     });
   }
 
-  async list(
-    filters: AuditFilterParams,
-    viewerActorId?: string,
-  ): Promise<PaginatedResponse<AuditLogDto>> {
-    const page = filters.page ?? 1;
-    const pageSize = filters.pageSize ?? 25;
+  private buildWhereClause(filters: AuditFilterParams): Prisma.AuditLogWhereInput {
     const where: Prisma.AuditLogWhereInput = {};
 
     if (filters.action) {
@@ -92,11 +89,60 @@ export class AuditService {
       ];
     }
     if (filters.fromDate || filters.toDate) {
-      where.occurredAt = {
-        ...(filters.fromDate ? { gte: new Date(filters.fromDate) } : {}),
-        ...(filters.toDate ? { lte: new Date(filters.toDate) } : {}),
+      const parseFilterDate = (raw: string, bound: 'start' | 'end'): Date | null => {
+        const trimmed = raw.trim();
+        if (!trimmed) return null;
+        if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+          const time = bound === 'start' ? '00:00:00.000' : '23:59:59.999';
+          const d = new Date(`${trimmed}T${time}+03:00`);
+          return Number.isNaN(d.getTime()) ? null : d;
+        }
+        const d = new Date(trimmed);
+        return Number.isNaN(d.getTime()) ? null : d;
       };
+      const from = filters.fromDate ? parseFilterDate(filters.fromDate, 'start') : null;
+      const to = filters.toDate ? parseFilterDate(filters.toDate, 'end') : null;
+      if (from || to) {
+        where.occurredAt = {
+          ...(from ? { gte: from } : {}),
+          ...(to ? { lte: to } : {}),
+        };
+      }
     }
+
+    return where;
+  }
+
+  async findAllForExport(filters: AuditFilterParams): Promise<AuditLogDto[]> {
+    const where = this.buildWhereClause(filters);
+    const rows = await this.prisma.auditLog.findMany({
+      where,
+      include: { actor: { select: { id: true, fullName: true } } },
+      orderBy: { occurredAt: 'desc' },
+      take: 2000,
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      actorId: row.actorId,
+      actorName: row.actor?.fullName ?? null,
+      action: row.action,
+      targetType: row.targetType,
+      targetId: row.targetId,
+      outcome: row.outcome,
+      reason: row.reason,
+      metadata: (row.metadata as Record<string, unknown> | null) ?? null,
+      occurredAt: row.occurredAt.toISOString(),
+    }));
+  }
+
+  async list(
+    filters: AuditFilterParams,
+    viewerActorId?: string,
+  ): Promise<PaginatedResponse<AuditLogDto>> {
+    const page = filters.page ?? 1;
+    const pageSize = filters.pageSize ?? 25;
+    const where = this.buildWhereClause(filters);
 
     const [total, rows] = await this.prisma.$transaction([
       this.prisma.auditLog.count({ where }),
@@ -110,12 +156,31 @@ export class AuditService {
     ]);
 
     if (viewerActorId) {
-      await this.record({
-        actorId: viewerActorId,
-        action: 'AUDIT_LOGS_VIEWED',
-        targetType: 'AuditLog',
-        metadata: { page, pageSize, hasSearch: Boolean(filters.search) },
-      });
+      const now = Date.now();
+      const prev = this.lastViewLoggedAt.get(viewerActorId) ?? 0;
+      if (now - prev >= 60_000) {
+        this.lastViewLoggedAt.set(viewerActorId, now);
+        const applied: string[] = [];
+        if (filters.search?.trim()) applied.push(`Search: "${filters.search.trim()}"`);
+        if (filters.outcome) {
+          applied.push(
+            filters.outcome === 'SUCCESS' ? 'Success events only' : 'Failure events only',
+          );
+        }
+        if (filters.fromDate || filters.toDate) applied.push('Filtered by date range');
+        await this.record({
+          actorId: viewerActorId,
+          action: 'AUDIT_LOGS_VIEWED',
+          targetType: 'AuditLog',
+          metadata: {
+            summary:
+              applied.length > 0
+                ? `Viewed audit logs (${applied.join(', ')})`
+                : 'Viewed all audit logs',
+            recordsShown: rows.length,
+          },
+        });
+      }
     }
 
     return {

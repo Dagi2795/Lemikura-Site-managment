@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Keyboard, Platform, useWindowDimensions } from 'react-native';
 
 export interface ResponsiveLayout {
@@ -57,21 +57,27 @@ export function useResponsiveLayout(): ResponsiveLayout {
   };
 }
 
-export function useKeyboardVisible(): boolean {
-  const [visible, setVisible] = useState(false);
+export function useKeyboardHeight(): number {
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   useEffect(() => {
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const subShow = Keyboard.addListener(showEvent, () => setVisible(true));
-    const subHide = Keyboard.addListener(hideEvent, () => setVisible(false));
+    const subShow = Keyboard.addListener(showEvent, (event) => {
+      setKeyboardHeight(event.endCoordinates?.height ?? 0);
+    });
+    const subHide = Keyboard.addListener(hideEvent, () => setKeyboardHeight(0));
     return () => {
       subShow.remove();
       subHide.remove();
     };
   }, []);
 
-  return visible;
+  return keyboardHeight;
+}
+
+export function useKeyboardVisible(): boolean {
+  return useKeyboardHeight() > 0;
 }
 
 export function useDebouncedValue<T>(value: T, delayMs = 300): T {
@@ -83,4 +89,23 @@ export function useDebouncedValue<T>(value: T, delayMs = 300): T {
   }, [delayMs, value]);
 
   return debounced;
+}
+
+/**
+ * Tracks only user-initiated pull-to-refresh gestures so silent background
+ * polling never flashes the RefreshControl spinner over the screen.
+ */
+export function useManualRefresh(onRefresh: () => Promise<unknown>) {
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await onRefresh();
+    } finally {
+      setRefreshing(false);
+    }
+  }, [onRefresh]);
+
+  return { refreshing, onRefresh: () => void handleRefresh() };
 }

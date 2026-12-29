@@ -1,11 +1,10 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
@@ -14,17 +13,35 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { APP_NAME, DEFAULT_SUB_CITY } from '@repo/shared-types';
 import { loginSchema } from '@repo/validation';
 import { ApiClientError } from '@repo/api-client';
-import { Badge, Button, Card, NoticeBanner, TextField } from '../components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  KeyboardScrollContext,
+  NoticeBanner,
+  TextField,
+  useKeyboardOffset,
+  useKeyboardScrollController,
+  type ScrollViewRef,
+  type ViewRef,
+} from '../components/ui';
 import { API_BASE_URL, apiClient } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
-import { useKeyboardVisible, useResponsiveLayout } from '../theme/responsive';
-import { cardShadow, colors, radii, spacing } from '../theme/tokens';
+import { useKeyboardHeight, useResponsiveLayout } from '../theme/responsive';
+import { cardShadow, colors, radii, spacing, createThemedStyles } from '../theme/tokens';
 
 export function LoginScreen() {
+  const styles = useStyles();
   const setSession = useAuthStore((s) => s.setSession);
   const insets = useSafeAreaInsets();
-  const keyboardVisible = useKeyboardVisible();
+  const keyboardHeight = useKeyboardHeight();
+  const keyboardVisible = keyboardHeight > 0;
   const { horizontalPadding, isTablet, isLandscape, scaleSize } = useResponsiveLayout();
+  const scrollRef = useRef<ScrollViewRef | null>(null);
+  const innerRef = useRef<ViewRef | null>(null);
+  const [containerHeight, setContainerHeight] = useState(0);
+  const scrollController = useKeyboardScrollController(scrollRef, innerRef, keyboardHeight, 24);
+  const extraKeyboardPadding = useKeyboardOffset(containerHeight, keyboardHeight);
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -68,9 +85,16 @@ export function LoginScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={styles.root}
+      onLayout={(e) => setContainerHeight(e.nativeEvent.layout.height)}
+      style={[
+        styles.root,
+        {
+          // Keep ScrollView viewport strictly BELOW status bar / selfie camera punch-hole
+          paddingTop: Math.max(insets.top, 20),
+          paddingBottom: extraKeyboardPadding,
+        },
+      ]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 12}
     >
       <View
         style={[
@@ -86,30 +110,38 @@ export function LoginScreen() {
           },
         ]}
       />
-      <ScrollView
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={[
-          styles.scrollContent,
-          {
-            justifyContent: compactPhoneKeyboard ? 'flex-start' : 'center',
-            alignItems: 'center',
-            paddingTop: Math.max(insets.top, 12) + (compactPhoneKeyboard ? spacing.sm : spacing.md),
-            paddingBottom: Math.max(insets.bottom, 16) + spacing.lg,
-            paddingLeft: Math.max(insets.left, horizontalPadding),
-            paddingRight: Math.max(insets.right, horizontalPadding),
-          },
-        ]}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View
-          style={[
-            styles.container,
+      <KeyboardScrollContext.Provider value={scrollController}>
+        <ScrollView
+          ref={scrollRef}
+          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+          scrollEventThrottle={16}
+          onScroll={(e) => scrollController.onScrollOffset(e.nativeEvent.contentOffset.y)}
+          onLayout={(e) => scrollController.onViewportLayout(e.nativeEvent.layout.height)}
+          contentContainerStyle={[
+            styles.scrollContent,
             {
-              maxWidth: isTablet ? 460 : 400,
-              gap: compactPhoneKeyboard ? spacing.md : spacing.lg,
+              justifyContent: compactPhoneKeyboard ? 'flex-start' : 'center',
+              alignItems: 'center',
+              paddingTop: compactPhoneKeyboard ? spacing.sm : spacing.md,
+              paddingBottom:
+                extraKeyboardPadding > 0 ? spacing.lg : Math.max(insets.bottom, 16) + spacing.lg,
+              paddingLeft: Math.max(insets.left, horizontalPadding),
+              paddingRight: Math.max(insets.right, horizontalPadding),
             },
           ]}
+          keyboardShouldPersistTaps="handled"
         >
+          <View
+            ref={innerRef}
+            collapsable={false}
+            style={[
+              styles.container,
+              {
+                maxWidth: isTablet ? 460 : 400,
+                gap: compactPhoneKeyboard ? spacing.md : spacing.lg,
+              },
+            ]}
+          >
           <View style={styles.brandHeader}>
             {!compactPhoneKeyboard ? (
               <View style={[styles.brandBadge, cardShadow]}>
@@ -186,13 +218,14 @@ export function LoginScreen() {
             <MaterialIcons name="schedule" size={14} color={colors.secondary} />
             <Text style={styles.footerText}>Ethiopian Calendar (Amharic Dates · UTC+3)</Text>
           </View>
-        </View>
-      </ScrollView>
+          </View>
+        </ScrollView>
+      </KeyboardScrollContext.Provider>
     </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   root: {
     flex: 1,
     backgroundColor: colors.background,
@@ -229,7 +262,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 4,
     borderWidth: 2,
-    borderColor: '#FFFFFF',
+    borderColor: colors.outlineVariant,
   },
   brandLogoImage: {
     width: '100%',
@@ -288,4 +321,4 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.onSurfaceVariant,
   },
-});
+}));

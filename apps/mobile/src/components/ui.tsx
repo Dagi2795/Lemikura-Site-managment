@@ -1,4 +1,13 @@
-import React, { useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+} from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -6,7 +15,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -17,20 +25,118 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useResponsiveLayout } from '../theme/responsive';
-import { cardShadow, colors, radii, spacing } from '../theme/tokens';
+import { useKeyboardHeight, useResponsiveLayout } from '../theme/responsive';
+import { colors, createThemedStyles, getCardShadow, radii, spacing } from '../theme/tokens';
+
+export type ScrollViewRef = ComponentRef<typeof ScrollView>;
+export type ViewRef = ComponentRef<typeof View>;
+
+export interface KeyboardScrollController {
+  scrollToNode: (node: ViewRef | null) => void;
+  onScrollOffset: (y: number) => void;
+  onViewportLayout: (height: number) => void;
+}
+
+export const KeyboardScrollContext = createContext<KeyboardScrollController | null>(null);
+
+export function useKeyboardScrollController(
+  scrollRef: React.RefObject<ScrollViewRef | null>,
+  innerRef: React.RefObject<ViewRef | null>,
+  keyboardHeight: number,
+  edgeMargin = 20,
+): KeyboardScrollController {
+  const lastFocusedRef = useRef<ViewRef | null>(null);
+  const scrollOffsetRef = useRef(0);
+  const viewportHeightRef = useRef(0);
+
+  const onScrollOffset = useCallback((y: number) => {
+    scrollOffsetRef.current = y;
+  }, []);
+
+  const onViewportLayout = useCallback((height: number) => {
+    viewportHeightRef.current = height;
+  }, []);
+
+  const runScroll = useCallback(
+    (node: ViewRef | null) => {
+      if (!node || !scrollRef.current || !innerRef.current) return;
+      const viewportHeight = viewportHeightRef.current;
+      if (viewportHeight <= 0) return;
+
+      node.measureLayout(
+        innerRef.current,
+        (_x: number, y: number, _w: number, h: number) => {
+          const currentTop = scrollOffsetRef.current;
+          const visibleTop = currentTop + edgeMargin;
+          const visibleBottom = currentTop + viewportHeight - edgeMargin;
+          const fieldTop = y;
+          const fieldBottom = y + h;
+
+          // Only scroll if the focused field is actually clipped above or below the viewport
+          if (fieldTop < visibleTop) {
+            scrollRef.current?.scrollTo({
+              y: Math.max(0, fieldTop - edgeMargin),
+              animated: true,
+            });
+          } else if (fieldBottom > visibleBottom) {
+            scrollRef.current?.scrollTo({
+              y: Math.max(0, fieldBottom - viewportHeight + edgeMargin),
+              animated: true,
+            });
+          }
+        },
+        () => {
+          // Ignore if view unmounted during layout measurement
+        },
+      );
+    },
+    [edgeMargin, innerRef, scrollRef],
+  );
+
+  const scrollToNode = useCallback(
+    (node: ViewRef | null) => {
+      lastFocusedRef.current = node;
+      // Re-check after keyboard animation completes
+      setTimeout(() => runScroll(node), 120);
+      setTimeout(() => runScroll(node), 300);
+    },
+    [runScroll],
+  );
+
+  useEffect(() => {
+    if (keyboardHeight > 0 && lastFocusedRef.current) {
+      const timer = setTimeout(() => runScroll(lastFocusedRef.current), 120);
+      return () => clearTimeout(timer);
+    }
+    return undefined;
+  }, [keyboardHeight, runScroll]);
+
+  return useMemo(
+    () => ({ scrollToNode, onScrollOffset, onViewportLayout }),
+    [onScrollOffset, onViewportLayout, scrollToNode],
+  );
+}
 
 export type Tone = 'primary' | 'secondary' | 'accent' | 'success' | 'warning' | 'error' | 'neutral';
 
-const TONE_PALETTE: Record<Tone, { bg: string; fg: string; border: string }> = {
-  primary: { bg: colors.primaryContainer, fg: colors.primary, border: '#C7D2FE' },
-  secondary: { bg: colors.secondaryContainer, fg: colors.secondary, border: '#C7D2FE' },
-  accent: { bg: colors.accentContainer, fg: colors.accent, border: '#A7F3D0' },
-  success: { bg: colors.successContainer, fg: colors.onSuccessContainer, border: '#A7F3D0' },
-  warning: { bg: colors.warningContainer, fg: colors.onWarningContainer, border: '#FDE68A' },
-  error: { bg: colors.errorContainer, fg: colors.onErrorContainer, border: '#FECDD3' },
-  neutral: { bg: colors.surfaceContainer, fg: colors.onSurfaceVariant, border: colors.outlineVariant },
-};
+function getTonePalette(tone: Tone): { bg: string; fg: string; border: string } {
+  switch (tone) {
+    case 'primary':
+      return { bg: colors.primaryContainer, fg: colors.primary, border: colors.primaryBorder };
+    case 'secondary':
+      return { bg: colors.secondaryContainer, fg: colors.secondary, border: colors.primaryBorder };
+    case 'accent':
+      return { bg: colors.accentContainer, fg: colors.accent, border: colors.accentBorder };
+    case 'success':
+      return { bg: colors.successContainer, fg: colors.onSuccessContainer, border: colors.accentBorder };
+    case 'warning':
+      return { bg: colors.warningContainer, fg: colors.onWarningContainer, border: colors.warningBorder };
+    case 'error':
+      return { bg: colors.errorContainer, fg: colors.onErrorContainer, border: colors.errorBorder };
+    case 'neutral':
+      return { bg: colors.surfaceContainer, fg: colors.onSurfaceVariant, border: colors.outlineVariant };
+  }
+}
 
 export function WelcomeBanner({
   greeting,
@@ -47,12 +153,13 @@ export function WelcomeBanner({
   subtitle?: string;
   highlightText?: string;
 }) {
+  const styles = useStyles();
   const { isCompact, scaleSize } = useResponsiveLayout();
 
   return (
-    <View style={[styles.welcomeBanner, isCompact ? { padding: spacing.md } : null, cardShadow]}>
+    <View style={[styles.welcomeBanner, isCompact ? { padding: spacing.md } : null, getCardShadow()]}>
       <View style={styles.welcomeHeaderRow}>
-        <Avatar name={fullName || 'LK'} size="md" variant="soft" />
+        <Avatar name={fullName || 'LK'} size="md" variant="hero" />
         <View style={styles.welcomeTextCol}>
           <Text style={styles.welcomeGreeting} numberOfLines={1}>
             {greeting}
@@ -70,7 +177,7 @@ export function WelcomeBanner({
 
       <View style={styles.welcomeFooterStrip}>
         <View style={styles.welcomeDateGroup}>
-          <MaterialIcons name="event" size={16} color={colors.accentContainer} />
+          <MaterialIcons name="event" size={16} color="#A7F3D0" />
           <Text style={styles.welcomeDateText}>{dateLabel}</Text>
         </View>
         {highlightText || roleLabel ? (
@@ -102,6 +209,7 @@ export function SafeTopHeader({
   rightElement?: React.ReactNode;
   style?: StyleProp<ViewStyle>;
 }) {
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   const { horizontalPadding, contentMaxWidth, scaleSize } = useResponsiveLayout();
 
@@ -180,6 +288,28 @@ export function ResponsiveContainer({
   );
 }
 
+export function useKeyboardOffset(containerHeight: number, keyboardHeight: number): number {
+  const baselineHeightRef = useRef(0);
+
+  if (keyboardHeight === 0 && containerHeight > 0) {
+    // Track the unobstructed container height while the keyboard is closed
+    // (updates cleanly on orientation change, split-screen, etc.)
+    baselineHeightRef.current = containerHeight;
+  }
+
+  if (Platform.OS !== 'android' || keyboardHeight <= 0) {
+    return 0;
+  }
+
+  if (baselineHeightRef.current <= 0 || containerHeight <= 0) {
+    return keyboardHeight;
+  }
+
+  // Only add the height the OS did NOT already resize away (prevents double-padding)
+  const alreadyShrunk = Math.max(0, baselineHeightRef.current - containerHeight);
+  return Math.max(0, keyboardHeight - alreadyShrunk);
+}
+
 export function ResponsiveScrollBody({
   children,
   form,
@@ -194,36 +324,56 @@ export function ResponsiveScrollBody({
   contentStyle?: StyleProp<ViewStyle>;
 }) {
   const insets = useSafeAreaInsets();
+  const keyboardHeight = useKeyboardHeight();
+  const [containerHeight, setContainerHeight] = useState(0);
+  const extraKeyboardPadding = useKeyboardOffset(containerHeight, keyboardHeight);
   const { horizontalPadding, contentMaxWidth, formMaxWidth, sectionGap } = useResponsiveLayout();
   const maxWidth = form ? formMaxWidth : contentMaxWidth;
+  const scrollRef = useRef<ScrollViewRef | null>(null);
+  const innerRef = useRef<ViewRef | null>(null);
+  const scrollController = useKeyboardScrollController(scrollRef, innerRef, keyboardHeight);
 
   return (
-    <ScrollView
-      style={{ flex: 1 }}
-      automaticallyAdjustKeyboardInsets
-      keyboardShouldPersistTaps={keyboardShouldPersistTaps ?? 'handled'}
-      refreshControl={refreshControl}
-      contentContainerStyle={{
-        paddingTop: sectionGap,
-        paddingBottom: Math.max(insets.bottom, 16) + spacing.lg,
-        paddingLeft: Math.max(insets.left, horizontalPadding),
-        paddingRight: Math.max(insets.right, horizontalPadding),
-      }}
-    >
+    <KeyboardScrollContext.Provider value={scrollController}>
       <View
-        style={[
-          {
-            width: '100%',
-            maxWidth,
-            alignSelf: 'center',
-            gap: sectionGap,
-          },
-          contentStyle,
-        ]}
+        style={{ flex: 1, paddingBottom: extraKeyboardPadding }}
+        onLayout={(e) => setContainerHeight(e.nativeEvent.layout.height)}
       >
-        {children}
+        <ScrollView
+          ref={scrollRef}
+          style={{ flex: 1 }}
+          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+          keyboardShouldPersistTaps={keyboardShouldPersistTaps ?? 'handled'}
+          scrollEventThrottle={16}
+          onScroll={(e) => scrollController.onScrollOffset(e.nativeEvent.contentOffset.y)}
+          onLayout={(e) => scrollController.onViewportLayout(e.nativeEvent.layout.height)}
+          refreshControl={refreshControl}
+          contentContainerStyle={{
+            paddingTop: sectionGap,
+            paddingBottom:
+              keyboardHeight > 0 ? spacing.lg : Math.max(insets.bottom, 16) + spacing.lg,
+            paddingLeft: Math.max(insets.left, horizontalPadding),
+            paddingRight: Math.max(insets.right, horizontalPadding),
+          }}
+        >
+          <View
+            ref={innerRef}
+            collapsable={false}
+            style={[
+              {
+                width: '100%',
+                maxWidth,
+                alignSelf: 'center',
+                gap: sectionGap,
+              },
+              contentStyle,
+            ]}
+          >
+            {children}
+          </View>
+        </ScrollView>
       </View>
-    </ScrollView>
+    </KeyboardScrollContext.Provider>
   );
 }
 
@@ -284,21 +434,23 @@ export function Avatar({
 }: {
   name: string;
   size?: 'sm' | 'md' | 'lg';
-  variant?: 'primary' | 'soft' | 'accent';
+  variant?: 'primary' | 'soft' | 'accent' | 'hero';
 }) {
   const { isCompact } = useResponsiveLayout();
   const baseDim = size === 'sm' ? 30 : size === 'lg' ? 62 : 42;
   const dim = isCompact ? Math.round(baseDim * 0.92) : baseDim;
   const fontSize = size === 'sm' ? 11 : size === 'lg' ? 21 : 15;
   const bg =
-    variant === 'primary'
-      ? colors.primary
-      : variant === 'accent'
-        ? colors.accentContainer
-        : colors.primaryContainer;
+    variant === 'hero'
+      ? 'rgba(255, 255, 255, 0.16)'
+      : variant === 'primary'
+        ? colors.primary
+        : variant === 'accent'
+          ? colors.accentContainer
+          : colors.primaryContainer;
   const fg =
-    variant === 'primary'
-      ? colors.onPrimary
+    variant === 'hero' || variant === 'primary'
+      ? '#FFFFFF'
       : variant === 'accent'
         ? colors.accent
         : colors.primary;
@@ -310,6 +462,8 @@ export function Avatar({
         height: dim,
         borderRadius: dim / 2,
         backgroundColor: bg,
+        borderWidth: variant === 'hero' ? 1 : 0,
+        borderColor: 'rgba(255, 255, 255, 0.28)',
         alignItems: 'center',
         justifyContent: 'center',
         flexShrink: 0,
@@ -330,7 +484,7 @@ export function IconBox({
   size?: 'sm' | 'md' | 'lg';
 }) {
   const { isCompact } = useResponsiveLayout();
-  const palette = TONE_PALETTE[tone];
+  const palette = getTonePalette(tone);
   const baseDim = size === 'sm' ? 34 : size === 'lg' ? 48 : 42;
   const dim = isCompact ? Math.round(baseDim * 0.92) : baseDim;
   const iconSize = size === 'sm' ? 18 : size === 'lg' ? 23 : 20;
@@ -364,6 +518,7 @@ export function SectionHeader({
   actionLabel?: string;
   onAction?: () => void;
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.sectionHeaderRow}>
       <View style={styles.sectionHeaderLeft}>
@@ -398,6 +553,7 @@ export function InfoRow({
   valueColor?: string;
   hideDivider?: boolean;
 }) {
+  const styles = useStyles();
   const { isCompact, fontScale } = useResponsiveLayout();
   const stackVertically = isCompact || fontScale >= 1.25;
 
@@ -438,11 +594,12 @@ export function PagerBar({
   onPrev: () => void;
   onNext: () => void;
 }) {
+  const styles = useStyles();
   const { isCompact } = useResponsiveLayout();
   const safeTotal = Math.max(totalPages, 1);
 
   return (
-    <View style={[styles.pagerBar, cardShadow]}>
+    <View style={[styles.pagerBar, getCardShadow()]}>
       <Button
         label={isCompact ? 'Prev' : 'Previous'}
         variant="secondary"
@@ -479,6 +636,7 @@ export function Card({
   tone?: 'default' | 'accent' | 'primary';
   style?: StyleProp<ViewStyle>;
 }) {
+  const styles = useStyles();
   const { isCompact } = useResponsiveLayout();
   const borderStyle = accentBorder || tone === 'accent'
     ? styles.cardAccent
@@ -491,7 +649,7 @@ export function Card({
       style={[
         styles.card,
         isCompact ? { padding: 14 } : null,
-        cardShadow,
+        getCardShadow(),
         borderStyle,
         style,
       ]}
@@ -512,7 +670,8 @@ export function Badge({
   variant?: BadgeVariant;
   dot?: boolean;
 }) {
-  const palette = TONE_PALETTE[variant];
+  const styles = useStyles();
+  const palette = getTonePalette(variant);
   return (
     <View style={[styles.badge, { backgroundColor: palette.bg }]}>
       {dot ? <View style={[styles.badgeDot, { backgroundColor: palette.fg }]} /> : null}
@@ -552,6 +711,7 @@ export function Button({
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const styles = useStyles();
   const { isCompact } = useResponsiveLayout();
   const isDisabled = Boolean(disabled || loading);
   const bg = isDisabled
@@ -569,9 +729,9 @@ export function Button({
   const borderColor = isDisabled
     ? colors.outlineVariant
     : variant === 'destructive'
-      ? '#FECDD3'
+      ? colors.errorBorder
       : variant === 'warning'
-        ? '#FDE68A'
+        ? colors.warningBorder
         : variant === 'secondary'
           ? colors.outlineVariant
           : bg;
@@ -599,7 +759,7 @@ export function Button({
         styles.button,
         isCompact ? styles.buttonPhoneCompact : null,
         compact ? styles.buttonCompact : null,
-        elevated ? cardShadow : null,
+        elevated ? getCardShadow() : null,
         { backgroundColor: bg, borderColor, opacity: pressed && !isDisabled ? 0.85 : 1 },
         style,
       ]}
@@ -632,13 +792,14 @@ export function SearchBar({
   onChangeText: (text: string) => void;
   placeholder?: string;
 }) {
+  const styles = useStyles();
   const [focused, setFocused] = useState(false);
 
   return (
     <View
       style={[
         styles.searchBar,
-        cardShadow,
+        getCardShadow(),
         focused ? { borderColor: colors.secondary } : null,
       ]}
     >
@@ -689,10 +850,13 @@ export function TextField({
   icon?: keyof typeof MaterialIcons.glyphMap;
   rightElement?: React.ReactNode;
 }) {
+  const styles = useStyles();
   const [focused, setFocused] = useState(false);
+  const wrapRef = useRef<ViewRef | null>(null);
+  const keyboardScroll = useContext(KeyboardScrollContext);
 
   return (
-    <View style={styles.fieldWrap}>
+    <View ref={wrapRef} collapsable={false} style={styles.fieldWrap}>
       {label ? (
         <Text style={styles.fieldLabel}>
           {label}
@@ -720,6 +884,7 @@ export function TextField({
           multiline={multiline}
           onFocus={(e) => {
             setFocused(true);
+            keyboardScroll?.scrollToNode(wrapRef.current);
             onFocus?.(e);
           }}
           onBlur={(e) => {
@@ -752,6 +917,7 @@ export function Chip({
   icon?: keyof typeof MaterialIcons.glyphMap;
   onPress: () => void;
 }) {
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
@@ -794,14 +960,15 @@ export function NoticeBanner({
   title?: string;
   message: string;
 }) {
+  const styles = useStyles();
   const palette =
     variant === 'warning'
-      ? { bg: colors.warningContainer, text: colors.onWarningContainer, border: '#FDE68A' }
+      ? { bg: colors.warningContainer, text: colors.onWarningContainer, border: colors.warningBorder }
       : variant === 'error'
-        ? { bg: colors.errorContainer, text: colors.onErrorContainer, border: '#FECDD3' }
+        ? { bg: colors.errorContainer, text: colors.onErrorContainer, border: colors.errorBorder }
         : variant === 'success'
-          ? { bg: colors.successContainer, text: colors.onSuccessContainer, border: '#A7F3D0' }
-          : { bg: colors.primaryContainer, text: colors.onPrimaryContainer, border: '#C7D2FE' };
+          ? { bg: colors.successContainer, text: colors.onSuccessContainer, border: colors.accentBorder }
+          : { bg: colors.primaryContainer, text: colors.onPrimaryContainer, border: colors.primaryBorder };
 
   return (
     <View style={[styles.banner, { backgroundColor: palette.bg, borderColor: palette.border }]}>
@@ -823,6 +990,7 @@ export function StateNotice({
   message: string;
   onRetry?: () => void;
 }) {
+  const styles = useStyles();
   return (
     <Card style={styles.stateBox}>
       {kind === 'loading' ? (
@@ -858,6 +1026,7 @@ export function CreatorStrip({
   dateText?: string;
   compact?: boolean;
 }) {
+  const styles = useStyles();
   return (
     <View style={[styles.creatorStrip, compact ? styles.creatorStripCompact : null]}>
       <Avatar name={name || 'NA'} size={compact ? 'sm' : 'md'} variant="soft" />
@@ -898,15 +1067,48 @@ export function ModalDialog({
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
-  const { modalMaxWidth, horizontalPadding } = useResponsiveLayout();
+  const styles = useStyles();
+  const insets = useSafeAreaInsets();
+  const keyboardHeight = useKeyboardHeight();
+  const [backdropHeight, setBackdropHeight] = useState(0);
+  useEffect(() => {
+    if (!visible) {
+      setBackdropHeight(0);
+    }
+  }, [visible]);
+  const androidKeyboardOffset = useKeyboardOffset(backdropHeight, keyboardHeight);
+  const { modalMaxWidth, horizontalPadding, height: windowHeight } = useResponsiveLayout();
+  const scrollRef = useRef<ScrollViewRef | null>(null);
+  const innerRef = useRef<ViewRef | null>(null);
+  const scrollController = useKeyboardScrollController(scrollRef, innerRef, keyboardHeight, 18);
+
+  const effectiveHeight = backdropHeight > 0 ? backdropHeight : windowHeight;
+  const padTop = Math.max(insets.top, 12);
+  const padBottom =
+    androidKeyboardOffset > 0 ? androidKeyboardOffset + spacing.sm : spacing.md;
+  const maxCardHeight = Math.max(220, effectiveHeight - padTop - padBottom);
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView
-        style={[styles.modalBackdrop, { paddingHorizontal: horizontalPadding }]}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        onLayout={(e) => setBackdropHeight(e.nativeEvent.layout.height)}
+        style={[
+          styles.modalBackdrop,
+          {
+            paddingHorizontal: horizontalPadding,
+            paddingTop: padTop,
+            paddingBottom: padBottom,
+          },
+        ]}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={[styles.modalCard, cardShadow, { maxWidth: modalMaxWidth }]}>
+        <View
+          style={[
+            styles.modalCard,
+            getCardShadow(),
+            { maxWidth: modalMaxWidth, maxHeight: maxCardHeight },
+          ]}
+        >
           <View style={styles.modalHeader}>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[styles.modalTitle, { color: titleColor }]}>{title}</Text>
@@ -921,14 +1123,22 @@ export function ModalDialog({
               <MaterialIcons name="close" size={20} color={colors.onSurfaceVariant} />
             </Pressable>
           </View>
-          <ScrollView
-            style={styles.modalBody}
-            contentContainerStyle={{ gap: spacing.sm }}
-            automaticallyAdjustKeyboardInsets
-            keyboardShouldPersistTaps="handled"
-          >
-            {children}
-          </ScrollView>
+          <KeyboardScrollContext.Provider value={scrollController}>
+            <ScrollView
+              ref={scrollRef}
+              style={styles.modalBody}
+              contentContainerStyle={{ gap: spacing.sm, paddingBottom: spacing.md }}
+              automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+              keyboardShouldPersistTaps="handled"
+              scrollEventThrottle={16}
+              onScroll={(e) => scrollController.onScrollOffset(e.nativeEvent.contentOffset.y)}
+              onLayout={(e) => scrollController.onViewportLayout(e.nativeEvent.layout.height)}
+            >
+              <View ref={innerRef} collapsable={false} style={{ gap: spacing.sm }}>
+                {children}
+              </View>
+            </ScrollView>
+          </KeyboardScrollContext.Provider>
           {footer ? <View style={styles.modalFooter}>{footer}</View> : null}
         </View>
       </KeyboardAvoidingView>
@@ -1031,7 +1241,7 @@ export function StepBlockMatrix({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   safeHeaderOuter: {
     backgroundColor: colors.surfaceLowest,
     borderBottomWidth: 1,
@@ -1173,7 +1383,7 @@ const styles = StyleSheet.create({
   },
   cardPrimary: {
     borderWidth: 1,
-    borderColor: '#C7D2FE',
+    borderColor: colors.primaryBorder,
   },
   badge: {
     flexDirection: 'row',
@@ -1401,12 +1611,12 @@ const styles = StyleSheet.create({
   },
   welcomeBanner: {
     width: '100%',
-    backgroundColor: colors.primary,
+    backgroundColor: colors.heroSurface,
     borderRadius: radii.lg,
     padding: spacing.lg,
     gap: spacing.md,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
+    borderColor: colors.heroBorder,
   },
   welcomeHeaderRow: {
     flexDirection: 'row',
@@ -1421,7 +1631,7 @@ const styles = StyleSheet.create({
   welcomeGreeting: {
     fontSize: 13,
     fontWeight: '600',
-    color: colors.secondaryContainer,
+    color: '#C7D2FE',
     letterSpacing: 0.2,
   },
   welcomeName: {
@@ -1521,4 +1731,4 @@ const styles = StyleSheet.create({
     color: colors.secondary,
     flexShrink: 1,
   },
-});
+}));

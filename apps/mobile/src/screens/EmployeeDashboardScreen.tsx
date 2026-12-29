@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { DEFAULT_SUB_CITY, PERMISSION_KEYS } from '@repo/shared-types';
@@ -25,16 +25,18 @@ import {
 } from '../components/ui';
 import { apiClient } from '../lib/api';
 import { hasPermission, useAuthStore } from '../store/authStore';
-import { useResponsiveLayout } from '../theme/responsive';
-import { cardShadow, colors, radii, spacing } from '../theme/tokens';
+import { useManualRefresh, useResponsiveLayout } from '../theme/responsive';
+import { cardShadow, colors, radii, spacing, createThemedStyles } from '../theme/tokens';
 
 export function EmployeeDashboardScreen({
   navigation,
 }: {
   navigation: { navigate: (route: string, params?: Record<string, unknown>) => void };
 }) {
+  const styles = useStyles();
   const user = useAuthStore((s) => s.user);
   const canStart = hasPermission(user, PERMISSION_KEYS.VISITS_START);
+  const canMyReport = hasPermission(user, PERMISSION_KEYS.REPORTS_READ_OWN);
   const { isCompact, twoColWhenTablet, scaleSize } = useResponsiveLayout();
   const tabletCardFlex = twoColWhenTablet > 1 ? { flex: 1 } : undefined;
 
@@ -51,6 +53,8 @@ export function EmployeeDashboardScreen({
   const greeting = getEthiopianGreeting(new Date(), 'en').replace(/,$/, '');
   const todayEc = formatEthiopianDate(new Date(), 'am');
 
+  const manualRefresh = useManualRefresh(() => myVisitsQuery.refetch());
+
   return (
     <View style={styles.root}>
       <SafeTopHeader
@@ -64,8 +68,8 @@ export function EmployeeDashboardScreen({
       <ResponsiveScrollBody
         refreshControl={
           <RefreshControl
-            refreshing={myVisitsQuery.isRefetching}
-            onRefresh={() => void myVisitsQuery.refetch()}
+            refreshing={manualRefresh.refreshing}
+            onRefresh={manualRefresh.onRefresh}
           />
         }
       >
@@ -152,7 +156,10 @@ export function EmployeeDashboardScreen({
             ) : null}
 
             <View style={styles.kpiRow}>
-              <Pressable style={{ flex: 1, minWidth: 0 }} onPress={() => navigation.navigate('MyVisits')}>
+              <Pressable
+                style={{ flex: 1, minWidth: 0 }}
+                onPress={() => navigation.navigate(canMyReport ? 'MyReport' : 'MyVisits')}
+              >
                 <Card style={styles.kpiCard}>
                   <View style={styles.rowBetween}>
                     <IconBox icon="task-alt" tone="success" size="sm" />
@@ -161,7 +168,7 @@ export function EmployeeDashboardScreen({
                   <Text style={[styles.kpiNumber, { fontSize: scaleSize(26) }]}>{completedCount}</Text>
                   <View>
                     <Text style={styles.kpiLabel}>Completed Visits</Text>
-                    <Text style={styles.kpiSub}>View history</Text>
+                    <Text style={styles.kpiSub}>{canMyReport ? 'View my report' : 'View history'}</Text>
                   </View>
                 </Card>
               </Pressable>
@@ -261,7 +268,7 @@ export function EmployeeDashboardScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.background },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   rowGap: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -272,7 +279,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: 12,
   },
-  activeTag: { fontSize: 11, fontWeight: '700', color: colors.accentContainer, letterSpacing: 0.7 },
+  activeTag: { fontSize: 11, fontWeight: '700', color: '#D1FAE5', letterSpacing: 0.7 },
   livePill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -292,7 +299,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.default,
     padding: 10,
   },
-  activeMetaLabel: { fontSize: 11, color: colors.accentContainer },
+  activeMetaLabel: { fontSize: 11, color: '#D1FAE5' },
   activeMetaValue: { fontSize: 13, fontWeight: '700', color: '#FFFFFF' },
   buttonRow: { flexDirection: 'row', gap: spacing.sm },
   heroPrimaryBtn: {
@@ -327,4 +334,4 @@ const styles = StyleSheet.create({
   cardPermit: { fontSize: 12, fontWeight: '600', color: colors.secondary },
   cardSub: { fontSize: 12, color: colors.onSurfaceVariant, flex: 1 },
   durationText: { fontSize: 12, fontWeight: '600', color: colors.onSurface, fontVariant: ['tabular-nums'] },
-});
+}));

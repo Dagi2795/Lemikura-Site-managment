@@ -2,7 +2,11 @@ import Constants from 'expo-constants';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { NativeModules } from 'react-native';
-import { createApiClient, type VisitFilterParams } from '@repo/api-client';
+import {
+  createApiClient,
+  type AuditFilterParams,
+  type VisitFilterParams,
+} from '@repo/api-client';
 import { useAuthStore } from '../store/authStore';
 
 const IPV4_HOST_RE = /^(\d{1,3}\.){3}\d{1,3}$/;
@@ -48,37 +52,40 @@ export const apiClient = createApiClient({
   },
 });
 
-async function fetchExportToCache(
-  format: 'csv' | 'pdf',
-  filters: VisitFilterParams = {},
+async function fetchBinaryToCache(
+  url: string,
+  fileName: string,
+  mimeType: string,
 ): Promise<{ file: File; fileName: string; mimeType: string }> {
-  const token = useAuthStore.getState().accessToken;
-  if (!token) {
-    throw new Error('Authentication required to export reports.');
-  }
-
-  const url = apiClient.buildExportUrl(format, filters);
-  const ext = format === 'pdf' ? 'pdf' : 'csv';
-  const fileName = `lemikura-site-tracker-visits-${Date.now()}.${ext}`;
-  const mimeType = format === 'pdf' ? 'application/pdf' : 'text/csv';
+  const bytes = await apiClient.downloadBinary(url);
   const destination = new File(Paths.cache, fileName);
+  if (destination.exists) {
+    destination.delete();
+  }
+  destination.create();
+  await destination.write(bytes);
 
-  const file = await File.downloadFileAsync(url, destination, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-    },
-    idempotent: true,
-  });
-
-  return { file, fileName, mimeType };
+  return { file: destination, fileName, mimeType };
 }
 
-export async function downloadVisitExportToDevice(
-  format: 'csv' | 'pdf',
-  filters: VisitFilterParams = {},
-): Promise<{ fileName: string; uri: string }> {
-  const { file, fileName, mimeType } = await fetchExportToCache(format, filters);
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
+async function fetchExportToCache(
+  format: 'csv' | 'pdf' | 'xlsx',
+  filters: VisitFilterParams = {},
+): Promise<{ file: File; fileName: string; mimeType: string }> {
+  const url = apiClient.buildExportUrl(format, filters);
+  const fileName = `lemikura-site-tracker-visits-${Date.now()}.${format}`;
+  const mimeType =
+    format === 'pdf' ? 'application/pdf' : format === 'xlsx' ? XLSX_MIME : 'text/csv';
+  return fetchBinaryToCache(url, fileName, mimeType);
+}
+
+async function saveCacheFileToDevice(
+  file: File,
+  fileName: string,
+  mimeType: string,
+): Promise<{ fileName: string; uri: string }> {
   let targetDir: Directory;
   try {
     targetDir = await Directory.pickDirectoryAsync();
@@ -93,8 +100,16 @@ export async function downloadVisitExportToDevice(
   return { fileName, uri: savedFile.uri };
 }
 
+export async function downloadVisitExportToDevice(
+  format: 'csv' | 'pdf' | 'xlsx',
+  filters: VisitFilterParams = {},
+): Promise<{ fileName: string; uri: string }> {
+  const { file, fileName, mimeType } = await fetchExportToCache(format, filters);
+  return saveCacheFileToDevice(file, fileName, mimeType);
+}
+
 export async function downloadAndShareVisitExport(
-  format: 'csv' | 'pdf',
+  format: 'csv' | 'pdf' | 'xlsx',
   filters: VisitFilterParams = {},
 ): Promise<void> {
   const { file, mimeType } = await fetchExportToCache(format, filters);
@@ -106,6 +121,37 @@ export async function downloadAndShareVisitExport(
 
   await Sharing.shareAsync(file.uri, {
     mimeType,
-    dialogTitle: `Share Lemikura Site ${format.toUpperCase()} Report`,
+    dialogTitle: `Share Lemikura Site ${format === 'xlsx' ? 'Excel' : format.toUpperCase()} Report`,
+  });
+}
+
+export async function downloadAuditLogExportToDevice(
+  filters: AuditFilterParams = {},
+  format: 'pdf' | 'xlsx' = 'pdf',
+): Promise<{ fileName: string; uri: string }> {
+  const url = apiClient.buildAuditExportUrl(format, filters);
+  const fileName = `lemikura-site-audit-logs-${Date.now()}.${format}`;
+  const mimeType = format === 'xlsx' ? XLSX_MIME : 'application/pdf';
+  const { file } = await fetchBinaryToCache(url, fileName, mimeType);
+  return saveCacheFileToDevice(file, fileName, mimeType);
+}
+
+export async function downloadAndShareAuditLogExport(
+  filters: AuditFilterParams = {},
+  format: 'pdf' | 'xlsx' = 'pdf',
+): Promise<void> {
+  const url = apiClient.buildAuditExportUrl(format, filters);
+  const fileName = `lemikura-site-audit-logs-${Date.now()}.${format}`;
+  const mimeType = format === 'xlsx' ? XLSX_MIME : 'application/pdf';
+  const { file } = await fetchBinaryToCache(url, fileName, mimeType);
+
+  const canShare = await Sharing.isAvailableAsync();
+  if (!canShare) {
+    throw new Error('Native sharing is not available on this device.');
+  }
+
+  await Sharing.shareAsync(file.uri, {
+    mimeType,
+    dialogTitle: `Share Lemikura Site Audit Logs ${format === 'xlsx' ? 'Excel' : 'PDF'}`,
   });
 }

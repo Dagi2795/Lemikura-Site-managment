@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PERMISSION_KEYS } from '@repo/shared-types';
@@ -22,8 +22,8 @@ import {
 } from '../components/ui';
 import { apiClient } from '../lib/api';
 import { hasAnyPermission, hasPermission, useAuthStore } from '../store/authStore';
-import { useDebouncedValue, useResponsiveLayout } from '../theme/responsive';
-import { colors, radii, spacing } from '../theme/tokens';
+import { useDebouncedValue, useManualRefresh, useResponsiveLayout } from '../theme/responsive';
+import { colors, radii, spacing, createThemedStyles } from '../theme/tokens';
 
 type TrashTab = 'users' | 'projects' | 'steps' | 'visits';
 
@@ -34,6 +34,7 @@ type PermanentTarget =
   | { kind: 'visit'; id: string; label: string };
 
 export function TrashScreen() {
+  const styles = useStyles();
   const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   const { twoColWhenTablet } = useResponsiveLayout();
@@ -254,13 +255,15 @@ export function TrashScreen() {
 
   const totalPages = activeQuery.data?.totalPages ?? 1;
 
+  const manualRefresh = useManualRefresh(() => activeQuery.refetch());
+
   return (
     <View style={styles.root}>
       <ResponsiveScrollBody
         refreshControl={
           <RefreshControl
-            refreshing={activeQuery.isRefetching}
-            onRefresh={() => void activeQuery.refetch()}
+            refreshing={manualRefresh.refreshing}
+            onRefresh={manualRefresh.onRefresh}
           />
         }
       >
@@ -656,7 +659,7 @@ export function TrashScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.background },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
@@ -675,4 +678,4 @@ const styles = StyleSheet.create({
   metaText: { fontSize: 12, color: colors.onSurfaceVariant },
   reasonText: { fontSize: 12, fontWeight: '600', color: colors.error },
   actionRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-});
+}));

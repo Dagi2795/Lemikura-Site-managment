@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, Switch, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Switch, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -17,6 +17,8 @@ import {
   NoticeBanner,
   ResponsiveGrid,
   ResponsiveScrollBody,
+  SearchBar,
+  SectionHeader,
   StateNotice,
   TextField,
 } from '../components/ui';
@@ -24,12 +26,13 @@ import { apiClient } from '../lib/api';
 import type { RootStackParamList } from '../navigation/types';
 import { hasPermission, useAuthStore } from '../store/authStore';
 import { useResponsiveLayout } from '../theme/responsive';
-import { colors, radii, spacing } from '../theme/tokens';
+import { colors, radii, spacing, createThemedStyles } from '../theme/tokens';
 
 export function RoleDetailScreen({
   route,
   navigation,
 }: NativeStackScreenProps<RootStackParamList, 'RoleDetail'>) {
+  const styles = useStyles();
   const { roleId } = route.params;
   const actor = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
@@ -43,8 +46,16 @@ export function RoleDetailScreen({
   const roleQuery = useQuery({
     queryKey: ['roles', 'detail', roleId],
     queryFn: () => apiClient.roles.get(roleId),
+    refetchInterval: false,
   });
 
+  const permissionsQuery = useQuery({
+    queryKey: ['permissions', 'catalog'],
+    queryFn: () => apiClient.permissions.list(),
+    refetchInterval: false,
+  });
+
+  const [permSearch, setPermSearch] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [isActive, setIsActive] = useState(true);
@@ -63,15 +74,39 @@ export function RoleDetailScreen({
     }
   }, [roleQuery.data]);
 
+  const allPermissions = useMemo(() => {
+    const protectedSet = new Set<PermissionKey>(
+      PERMISSION_CATALOG.filter((p) => p.protectedForSuperAdmin).map((p) => p.code),
+    );
+    const source = permissionsQuery.data?.length ? permissionsQuery.data : PERMISSION_CATALOG;
+    return source.map((item) => ({
+      code: item.code,
+      category: item.category,
+      description: item.description,
+      protectedForSuperAdmin: protectedSet.has(item.code),
+    }));
+  }, [permissionsQuery.data]);
+
+  const filteredPermissions = useMemo(() => {
+    const q = permSearch.trim().toLowerCase();
+    if (!q) return allPermissions;
+    return allPermissions.filter(
+      (item) =>
+        item.code.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q) ||
+        item.category.toLowerCase().includes(q),
+    );
+  }, [allPermissions, permSearch]);
+
   const groupedCatalog = useMemo(() => {
-    const map = new Map<string, typeof PERMISSION_CATALOG[number][]>();
-    for (const item of PERMISSION_CATALOG) {
+    const map = new Map<string, typeof allPermissions>();
+    for (const item of filteredPermissions) {
       const list = map.get(item.category) ?? [];
       list.push(item);
       map.set(item.category, list);
     }
     return Array.from(map.entries());
-  }, []);
+  }, [filteredPermissions]);
 
   function togglePerm(code: PermissionKey) {
     setSelectedCodes((prev) =>
@@ -219,6 +254,17 @@ export function RoleDetailScreen({
           ) : null}
         </Card>
 
+        <SearchBar
+          value={permSearch}
+          onChangeText={setPermSearch}
+          placeholder="Search permission code, description, or category..."
+        />
+
+        <SectionHeader title="Role Permissions" count={filteredPermissions.length} />
+
+        {groupedCatalog.length === 0 ? (
+          <StateNotice kind="empty" message="No permissions matched your search." />
+        ) : (
         <ResponsiveGrid columns={twoColWhenTablet}>
           {groupedCatalog.map(([category, perms]) => {
             const grantedInCat = perms.filter((p) => selectedCodes.includes(p.code)).length;
@@ -253,6 +299,7 @@ export function RoleDetailScreen({
             );
           })}
         </ResponsiveGrid>
+        )}
 
         {feedback ? (
           <NoticeBanner
@@ -314,7 +361,7 @@ export function RoleDetailScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.background },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 },
@@ -350,4 +397,4 @@ const styles = StyleSheet.create({
   },
   permCode: { fontSize: 12, fontWeight: '700', color: colors.primary },
   permDesc: { fontSize: 12, color: colors.onSurfaceVariant },
-});
+}));

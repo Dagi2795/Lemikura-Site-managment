@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { DEFAULT_SUB_CITY, DISPLAY_TIMEZONE, PERMISSION_KEYS } from '@repo/shared-types';
 import { changePasswordSchema } from '@repo/validation';
@@ -17,13 +17,17 @@ import {
 import { apiClient } from '../lib/api';
 import { hasPermission, useAuthStore } from '../store/authStore';
 import { useResponsiveLayout } from '../theme/responsive';
-import { cardShadow, colors, radii, spacing } from '../theme/tokens';
+import { useAppTheme } from '../theme/ThemeProvider';
+import { cardShadow, colors, createThemedStyles, radii, spacing } from '../theme/tokens';
+import type { ThemePreference } from '../store/themeStore';
 
 export function ProfileScreen({
   navigation,
 }: {
   navigation: { navigate: (route: string) => void };
 }) {
+  const styles = useStyles();
+  const { preference, resolved, setPreference } = useAppTheme();
   const user = useAuthStore((s) => s.user);
   const refreshToken = useAuthStore((s) => s.refreshToken);
   const clearSession = useAuthStore((s) => s.clearSession);
@@ -38,6 +42,7 @@ export function ProfileScreen({
   const [savingPwd, setSavingPwd] = useState(false);
 
   const canFieldVisits = hasPermission(user, PERMISSION_KEYS.VISITS_START);
+  const canMyReport = hasPermission(user, PERMISSION_KEYS.REPORTS_READ_OWN);
 
   async function handleLogout() {
     try {
@@ -139,6 +144,50 @@ export function ProfileScreen({
         </Card>
 
         <Card style={{ gap: spacing.sm }}>
+          <Text style={styles.sectionTitle}>Appearance</Text>
+          <Text style={styles.appearanceHint}>
+            Choose Light, Dark, or match your device setting (currently{' '}
+            {resolved === 'dark' ? 'Dark' : 'Light'}).
+          </Text>
+          <View style={styles.themeRow}>
+            {(
+              [
+                { key: 'system', label: 'Device', icon: 'phone-android' },
+                { key: 'light', label: 'Light', icon: 'light-mode' },
+                { key: 'dark', label: 'Dark', icon: 'dark-mode' },
+              ] as Array<{
+                key: ThemePreference;
+                label: string;
+                icon: keyof typeof MaterialIcons.glyphMap;
+              }>
+            ).map((opt) => {
+              const active = preference === opt.key;
+              return (
+                <Pressable
+                  key={opt.key}
+                  style={[styles.themeOption, active ? styles.themeOptionActive : null]}
+                  onPress={() => void setPreference(opt.key)}
+                >
+                  <MaterialIcons
+                    name={opt.icon}
+                    size={18}
+                    color={active ? '#FFFFFF' : colors.onSurfaceVariant}
+                  />
+                  <Text
+                    style={[
+                      styles.themeOptionText,
+                      active ? styles.themeOptionTextActive : null,
+                    ]}
+                  >
+                    {opt.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Card>
+
+        <Card style={{ gap: spacing.sm }}>
           <Text style={styles.sectionTitle}>Account Actions</Text>
           {canFieldVisits ? (
             <Button
@@ -146,6 +195,15 @@ export function ProfileScreen({
               variant="secondary"
               icon="engineering"
               onPress={() => navigation.navigate('EmployeeFieldHome')}
+            />
+          ) : null}
+
+          {canMyReport ? (
+            <Button
+              label="My Activity Report"
+              variant="secondary"
+              icon="assignment"
+              onPress={() => navigation.navigate('MyReport')}
             />
           ) : null}
 
@@ -188,7 +246,10 @@ export function ProfileScreen({
             icon="vpn-key"
             secureTextEntry={!showPasswords}
             value={currentPassword}
-            onChangeText={setCurrentPassword}
+            onChangeText={(text) => {
+              setCurrentPassword(text);
+              if (pwdError) setPwdError(null);
+            }}
             rightElement={eyeToggle}
           />
           <TextField
@@ -196,14 +257,20 @@ export function ProfileScreen({
             icon="lock-outline"
             secureTextEntry={!showPasswords}
             value={newPassword}
-            onChangeText={setNewPassword}
+            onChangeText={(text) => {
+              setNewPassword(text);
+              if (pwdError) setPwdError(null);
+            }}
           />
           <TextField
             label="Confirm New Password"
             icon="verified-user"
             secureTextEntry={!showPasswords}
             value={confirmPassword}
-            onChangeText={setConfirmPassword}
+            onChangeText={(text) => {
+              setConfirmPassword(text);
+              if (pwdError) setPwdError(null);
+            }}
             error={pwdError}
           />
         </ModalDialog>
@@ -212,10 +279,12 @@ export function ProfileScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.background },
   heroCard: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.heroSurface,
+    borderWidth: 1,
+    borderColor: colors.heroBorder,
     borderRadius: radii.lg,
     alignItems: 'center',
     gap: 6,
@@ -255,4 +324,38 @@ const styles = StyleSheet.create({
     color: colors.primary,
     marginBottom: 4,
   },
-});
+  appearanceHint: {
+    fontSize: 12,
+    color: colors.onSurfaceVariant,
+    lineHeight: 17,
+  },
+  themeRow: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+    marginTop: 2,
+  },
+  themeOption: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    minHeight: 44,
+    borderRadius: radii.default,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
+    backgroundColor: colors.surfaceLow,
+  },
+  themeOptionActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  themeOptionText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.onSurface,
+  },
+  themeOptionTextActive: {
+    color: '#FFFFFF',
+  },
+}));

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -31,13 +31,14 @@ import {
 import { apiClient } from '../lib/api';
 import type { RootStackParamList } from '../navigation/types';
 import { hasPermission, useAuthStore } from '../store/authStore';
-import { useResponsiveLayout } from '../theme/responsive';
-import { cardShadow, colors, radii, spacing } from '../theme/tokens';
+import { useManualRefresh, useResponsiveLayout } from '../theme/responsive';
+import { cardShadow, colors, radii, spacing, createThemedStyles } from '../theme/tokens';
 
 export function ProjectDetailScreen({
   route,
   navigation,
 }: NativeStackScreenProps<RootStackParamList, 'ProjectDetail'>) {
+  const styles = useStyles();
   const { projectId } = route.params;
   const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
@@ -270,11 +271,13 @@ export function ProjectDetailScreen({
   const inProgressPct =
     project.totalSteps > 0 ? Math.round((project.inProgressSteps / project.totalSteps) * 100) : 0;
 
+  const manualRefresh = useManualRefresh(() => query.refetch());
+
   return (
     <View style={styles.root}>
       <ResponsiveScrollBody
         refreshControl={
-          <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
+          <RefreshControl refreshing={manualRefresh.refreshing} onRefresh={manualRefresh.onRefresh} />
         }
       >
         {project.deletedAt ? (
@@ -806,10 +809,12 @@ export function ProjectDetailScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.background },
   heroCard: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.heroSurface,
+    borderWidth: 1,
+    borderColor: colors.heroBorder,
     borderRadius: radii.lg,
     padding: spacing.md,
     gap: spacing.md,
@@ -863,7 +868,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.full,
     backgroundColor: colors.primaryContainer,
     borderWidth: 1,
-    borderColor: '#C7D2FE',
+    borderColor: colors.primaryBorder,
   },
   editProjectPillText: { fontSize: 11.5, fontWeight: '700', color: colors.primary },
   twoCol: { flexDirection: 'row', gap: spacing.sm },
@@ -873,7 +878,7 @@ const styles = StyleSheet.create({
     minHeight: 46,
     borderRadius: radii.default,
     borderWidth: 1,
-    borderColor: '#C7D2FE',
+    borderColor: colors.primaryBorder,
     backgroundColor: colors.primaryContainer,
     paddingHorizontal: 12,
     flexDirection: 'row',
@@ -889,7 +894,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.default,
     backgroundColor: colors.primaryContainer,
     borderWidth: 1,
-    borderColor: '#C7D2FE',
+    borderColor: colors.primaryBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -942,4 +947,4 @@ const styles = StyleSheet.create({
   },
   visitTime: { fontSize: 12, color: colors.onSurfaceVariant },
   linkText: { fontSize: 12, fontWeight: '700', color: colors.secondary },
-});
+}));

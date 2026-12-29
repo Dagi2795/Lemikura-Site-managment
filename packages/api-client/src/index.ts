@@ -1,5 +1,6 @@
 import type {
   ApiErrorPayload,
+  AppVersionInfo,
   AuditFilterParams,
   AuditLogDto,
   AuthTokensResponse,
@@ -72,7 +73,10 @@ export function createApiClient(config: ApiClientConfig) {
         body: JSON.stringify({ refreshToken }),
       });
       if (!res.ok) {
-        await config.onUnauthorized?.();
+        // Only invalidate local session on real auth rejections, not transient 5xx outages
+        if (res.status === 401 || res.status === 403) {
+          await config.onUnauthorized?.();
+        }
         return null;
       }
       const tokens = (await res.json()) as AuthTokensResponse;
@@ -164,8 +168,67 @@ export function createApiClient(config: ApiClientConfig) {
 
   return {
     baseUrl,
-    buildExportUrl(format: 'csv' | 'pdf', params: VisitFilterParams = {}): string {
+    buildExportUrl(format: 'csv' | 'pdf' | 'xlsx', params: VisitFilterParams = {}): string {
       return `${baseUrl}/api/v1/exports/visits/${format}${toQueryString({ ...params })}`;
+    },
+    buildAuditExportUrl(format: 'pdf' | 'xlsx', params: AuditFilterParams = {}): string {
+      return `${baseUrl}/api/v1/exports/audit-logs/${format}${toQueryString({ ...params })}`;
+    },
+    async downloadBinary(url: string, retried = false): Promise<Uint8Array> {
+      const headers = new Headers();
+      const token = await config.getAccessToken();
+      if (token) {
+        headers.set('Authorization', `Bearer ${token}`);
+      }
+
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timeoutId = controller ? setTimeout(() => controller.abort(), 30_000) : null;
+
+      let res: Response;
+      try {
+        res = await fetchFn(url, {
+          method: 'GET',
+          headers,
+          signal: controller?.signal,
+        });
+      } catch (error) {
+        if (error instanceof Error && error.name === 'AbortError') {
+          throw new ApiClientError({
+            statusCode: 408,
+            code: 'REQUEST_TIMEOUT',
+            message: `Export timed out reaching ${baseUrl}. Check that the server is running and reachable on your Wi-Fi network.`,
+          });
+        }
+        throw error;
+      } finally {
+        if (timeoutId !== null) {
+          clearTimeout(timeoutId);
+        }
+      }
+
+      if (res.status === 401 && !retried) {
+        const refreshedToken = await tryRefreshAccessToken();
+        if (refreshedToken) {
+          return this.downloadBinary(url, true);
+        }
+        await config.onUnauthorized?.();
+      }
+
+      if (!res.ok) {
+        let message = res.statusText || 'Export failed.';
+        try {
+          const parsed = (await res.json()) as Partial<ApiErrorPayload>;
+          if (typeof parsed.message === 'string') {
+            message = parsed.message;
+          }
+        } catch {
+          // Keep statusText fallback
+        }
+        throw new ApiClientError({ statusCode: res.status, message });
+      }
+
+      const buffer = await res.arrayBuffer();
+      return new Uint8Array(buffer);
     },
     auth: {
       login(body: { identifier: string; password: string }) {
@@ -230,9 +293,10 @@ export function createApiClient(config: ApiClientConfig) {
           body: JSON.stringify(body),
         });
       },
-      resetPassword(id: string) {
+      resetPassword(id: string, body?: { password?: string; mustChangePassword?: boolean }) {
         return request<ResetPasswordResponse>(`/api/v1/users/${id}/reset-password`, {
           method: 'POST',
+          ...(body ? { body: JSON.stringify(body) } : {}),
         });
       },
       softDelete(id: string, reason?: string) {
@@ -295,6 +359,9 @@ export function createApiClient(config: ApiClientConfig) {
       my(params: VisitFilterParams = {}) {
         return request<PaginatedResponse<SiteVisitReportDto>>(`/api/v1/visits/my${toQueryString({ ...params })}`);
       },
+      myReport(params: VisitFilterParams = {}) {
+        return request<PaginatedResponse<SiteVisitReportDto>>(`/api/v1/visits/my-report${toQueryString({ ...params })}`);
+      },
       active(params: VisitFilterParams = {}) {
         return request<PaginatedResponse<SiteVisitReportDto>>(`/api/v1/visits/active${toQueryString({ ...params })}`);
       },
@@ -313,11 +380,12 @@ export function createApiClient(config: ApiClientConfig) {
       },
       start(body: {
         permitNumber: string;
-        siteName: string;
+        siteName?: string;
         siteAddress: string;
         subCity: string;
         woreda: string;
         purpose: string;
+        moneyRequested: number;
         notes?: string;
         projectStepId?: string;
       }) {
@@ -456,6 +524,11 @@ export function createApiClient(config: ApiClientConfig) {
         return request<PaginatedResponse<ProjectStepDto>>(
           `/api/v1/projects/trash/steps${toQueryString({ ...params })}`,
         );
+      },
+    },
+    app: {
+      version() {
+        return request<AppVersionInfo>('/api/v1/app-version');
       },
     },
   };

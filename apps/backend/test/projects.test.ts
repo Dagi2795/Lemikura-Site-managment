@@ -157,6 +157,7 @@ test('VisitsService blocks starting a second visit on an already completed or ac
           subCity: 'Lemi Kura',
           woreda: '03',
           purpose: 'Step 1',
+          moneyRequested: 500,
           projectStepId: 'step-1',
         },
         actor,

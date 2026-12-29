@@ -22,7 +22,7 @@ import { VisitsModule } from './visits/visits.module';
     ThrottlerModule.forRoot([
       {
         ttl: 60_000,
-        limit: 120,
+        limit: 600,
       },
     ]),
     PrismaModule,

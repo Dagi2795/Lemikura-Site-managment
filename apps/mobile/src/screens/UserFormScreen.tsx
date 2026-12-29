@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, Switch, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { APP_NAME, PERMISSION_KEYS } from '@repo/shared-types';
 import { formatAddisAbabaDateTime } from '@repo/validation';
-import { createUserSchema, updateUserSchema } from '@repo/validation';
+import { createUserSchema, passwordPolicySchema, updateUserSchema } from '@repo/validation';
 import { ApiClientError } from '@repo/api-client';
 import {
   Avatar,
@@ -23,12 +23,13 @@ import { apiClient } from '../lib/api';
 import type { RootStackParamList } from '../navigation/types';
 import { hasPermission, useAuthStore } from '../store/authStore';
 import { useResponsiveLayout } from '../theme/responsive';
-import { colors, radii, spacing } from '../theme/tokens';
+import { colors, radii, spacing, createThemedStyles } from '../theme/tokens';
 
 export function UserFormScreen({
   route,
   navigation,
 }: NativeStackScreenProps<RootStackParamList, 'UserForm'>) {
+  const styles = useStyles();
   const { mode, userId } = route.params;
   const actor = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
@@ -46,7 +47,16 @@ export function UserFormScreen({
   const [phone, setPhone] = useState('');
   const [active, setActive] = useState(true);
   const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([]);
-  const [tempPasswordModal, setTempPasswordModal] = useState<string | null>(null);
+  const [tempPasswordModal, setTempPasswordModal] = useState<{
+    password: string;
+    mustChangePassword: boolean;
+  } | null>(null);
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [resetPasswordInput, setResetPasswordInput] = useState('');
+  const [resetPasswordConfirm, setResetPasswordConfirm] = useState('');
+  const [resetShowPassword, setResetShowPassword] = useState(false);
+  const [resetRequireChange, setResetRequireChange] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
   const [deleteModalMode, setDeleteModalMode] = useState<'soft' | 'permanent' | null>(null);
   const [deleteReason, setDeleteReason] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -61,6 +71,7 @@ export function UserFormScreen({
     queryKey: ['users', 'detail', userId],
     queryFn: () => apiClient.users.get(userId!),
     enabled: mode === 'edit' && Boolean(userId),
+    refetchInterval: false,
   });
 
   useEffect(() => {
@@ -92,7 +103,10 @@ export function UserFormScreen({
         });
         const res = await apiClient.users.create(parsed);
         await queryClient.invalidateQueries({ queryKey: ['users'] });
-        setTempPasswordModal(res.temporaryPassword);
+        setTempPasswordModal({
+          password: res.temporaryPassword,
+          mustChangePassword: true,
+        });
       } else {
         const parsed = updateUserSchema.parse({
           fullName,
@@ -118,16 +132,51 @@ export function UserFormScreen({
     }
   }
 
+  function openResetPasswordModal() {
+    setResetPasswordInput('');
+    setResetPasswordConfirm('');
+    setResetShowPassword(false);
+    setResetRequireChange(false);
+    setResetError(null);
+    setResetModalOpen(true);
+  }
+
   async function handleAdminResetPassword() {
     if (!userId) return;
+    setResetError(null);
     setErrorMsg(null);
+
+    const customPassword = resetPasswordInput.trim();
+    const isCustom = customPassword.length > 0;
+
+    if (isCustom) {
+      const parsed = passwordPolicySchema.safeParse(customPassword);
+      if (!parsed.success) {
+        setResetError(parsed.error.errors[0]?.message ?? 'Password does not meet policy.');
+        return;
+      }
+      if (customPassword !== resetPasswordConfirm.trim()) {
+        setResetError('New password and confirmation do not match.');
+        return;
+      }
+    }
+
     setSaving(true);
     try {
-      const res = await apiClient.users.resetPassword(userId);
+      const res = await apiClient.users.resetPassword(
+        userId,
+        isCustom
+          ? { password: customPassword, mustChangePassword: resetRequireChange }
+          : { mustChangePassword: resetRequireChange },
+      );
       await queryClient.invalidateQueries({ queryKey: ['users'] });
-      setTempPasswordModal(res.temporaryPassword);
+      setResetModalOpen(false);
+      setTempPasswordModal({
+        password: res.temporaryPassword,
+        mustChangePassword: res.mustChangePassword,
+      });
     } catch (error) {
-      setErrorMsg(error instanceof ApiClientError ? error.message : 'Reset failed.');
+      setResetError(error instanceof ApiClientError ? error.message : 'Reset failed.');
     } finally {
       setSaving(false);
     }
@@ -321,14 +370,14 @@ export function UserFormScreen({
             <NoticeBanner
               variant="info"
               icon="lock-reset"
-              message="Resetting issues a one-time temporary password, revokes prior sessions, and forces password change on next login."
+              message="Set your own password for this user, or leave it blank to auto-generate one. Prior sessions are signed out."
             />
             <Button
-              label="Reset Password (Admin-Initiated)"
+              label="Reset Password"
               variant="warning"
               icon="key"
               loading={saving}
-              onPress={handleAdminResetPassword}
+              onPress={openResetPasswordModal}
             />
           </Card>
         ) : null}
@@ -444,8 +493,91 @@ export function UserFormScreen({
       </ModalDialog>
 
       <ModalDialog
+        visible={resetModalOpen}
+        title="Reset User Password"
+        subtitle="Enter a password yourself, or leave blank to let the system generate one."
+        onClose={() => {
+          if (!saving) setResetModalOpen(false);
+        }}
+        footer={
+          <>
+            <Button
+              label="Cancel"
+              variant="secondary"
+              compact
+              disabled={saving}
+              onPress={() => setResetModalOpen(false)}
+            />
+            <Button
+              label={resetPasswordInput.trim() ? 'Set Password' : 'Generate Password'}
+              variant="warning"
+              icon="key"
+              compact
+              loading={saving}
+              onPress={() => void handleAdminResetPassword()}
+            />
+          </>
+        }
+      >
+        <TextField
+          label="New Password (Optional)"
+          icon="lock-outline"
+          placeholder="Leave blank to auto-generate"
+          secureTextEntry={!resetShowPassword}
+          autoCapitalize="none"
+          autoCorrect={false}
+          value={resetPasswordInput}
+          onChangeText={(text) => {
+            setResetPasswordInput(text);
+            if (resetError) setResetError(null);
+          }}
+          rightElement={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={resetShowPassword ? 'Hide password' : 'Show password'}
+              onPress={() => setResetShowPassword((prev) => !prev)}
+              style={{ padding: 6 }}
+            >
+              <MaterialIcons
+                name={resetShowPassword ? 'visibility-off' : 'visibility'}
+                size={20}
+                color={colors.onSurfaceVariant}
+              />
+            </Pressable>
+          }
+        />
+        {resetPasswordInput.trim().length > 0 ? (
+          <TextField
+            label="Confirm New Password"
+            icon="verified-user"
+            placeholder="Re-type new password"
+            secureTextEntry={!resetShowPassword}
+            autoCapitalize="none"
+            autoCorrect={false}
+            value={resetPasswordConfirm}
+            onChangeText={(text) => {
+              setResetPasswordConfirm(text);
+              if (resetError) setResetError(null);
+            }}
+          />
+        ) : null}
+        <View style={styles.switchRow}>
+          <View style={{ flex: 1, paddingRight: 8 }}>
+            <Text style={styles.switchLabel}>Require change on next login</Text>
+            <Text style={styles.switchSub}>
+              Turn off to let the user keep the password you set.
+            </Text>
+          </View>
+          <Switch value={resetRequireChange} onValueChange={setResetRequireChange} />
+        </View>
+        {resetError ? (
+          <NoticeBanner variant="error" icon="error-outline" message={resetError} />
+        ) : null}
+      </ModalDialog>
+
+      <ModalDialog
         visible={Boolean(tempPasswordModal)}
-        title="One-Time Temporary Password"
+        title={tempPasswordModal?.mustChangePassword ? 'One-Time Temporary Password' : 'Password Updated'}
         subtitle="Share this credential securely with the user. It will not be shown again."
         onClose={() => {
           setTempPasswordModal(null);
@@ -463,14 +595,20 @@ export function UserFormScreen({
         }
       >
         <NoticeBanner
-          variant="warning"
-          icon="security"
-          message={`The user must change this temporary password before accessing ${APP_NAME}.`}
+          variant={tempPasswordModal?.mustChangePassword ? 'warning' : 'success'}
+          icon={tempPasswordModal?.mustChangePassword ? 'security' : 'check-circle'}
+          message={
+            tempPasswordModal?.mustChangePassword
+              ? `The user must change this temporary password before accessing ${APP_NAME}.`
+              : `The user can sign in right away with this password without being forced to change it.`
+          }
         />
         <View style={styles.tempBox}>
-          <Text style={styles.tempLabel}>Temporary Password</Text>
+          <Text style={styles.tempLabel}>
+            {tempPasswordModal?.mustChangePassword ? 'Temporary Password' : 'Assigned Password'}
+          </Text>
           <Text selectable style={styles.tempValue}>
-            {tempPasswordModal}
+            {tempPasswordModal?.password}
           </Text>
         </View>
       </ModalDialog>
@@ -478,7 +616,7 @@ export function UserFormScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.background },
   userBanner: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   bannerName: { fontSize: 16, fontWeight: '700', color: colors.onSurface },
@@ -516,7 +654,7 @@ const styles = StyleSheet.create({
   tempBox: {
     backgroundColor: colors.primaryContainer,
     borderWidth: 1,
-    borderColor: '#C7D2FE',
+    borderColor: colors.primaryBorder,
     borderRadius: radii.default,
     padding: spacing.md,
     alignItems: 'center',
@@ -524,4 +662,4 @@ const styles = StyleSheet.create({
   },
   tempLabel: { fontSize: 11, fontWeight: '700', color: colors.secondary, textTransform: 'uppercase' },
   tempValue: { fontSize: 22, fontWeight: '700', color: colors.primary, letterSpacing: 1.5 },
-});
+}));

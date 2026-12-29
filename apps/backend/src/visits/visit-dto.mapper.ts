@@ -34,6 +34,10 @@ export function mapVisitToDto(row: VisitWithRelations): SiteVisitReportDto {
     subCity: row.subCity,
     woreda: row.woreda,
     purpose: row.purpose,
+    moneyRequested:
+      row.moneyRequested !== null && row.moneyRequested !== undefined
+        ? Number(row.moneyRequested)
+        : null,
     notes: row.notes,
     completionNotes: row.completionNotes,
     status: row.status,

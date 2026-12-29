@@ -1,24 +1,42 @@
-import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import { APP_NAME } from '@repo/shared-types';
 import { changePasswordSchema } from '@repo/validation';
 import { ApiClientError } from '@repo/api-client';
-import { Button, Card, IconBox, NoticeBanner, TextField } from '../components/ui';
+import {
+  Button,
+  Card,
+  IconBox,
+  KeyboardScrollContext,
+  NoticeBanner,
+  TextField,
+  useKeyboardOffset,
+  useKeyboardScrollController,
+  type ScrollViewRef,
+  type ViewRef,
+} from '../components/ui';
 import { apiClient } from '../lib/api';
 import { useAuthStore } from '../store/authStore';
-import { useKeyboardVisible, useResponsiveLayout } from '../theme/responsive';
-import { colors, spacing } from '../theme/tokens';
+import { useKeyboardHeight, useResponsiveLayout } from '../theme/responsive';
+import { colors, spacing, createThemedStyles } from '../theme/tokens';
 
 export function ForceChangePasswordScreen() {
+  const styles = useStyles();
   const user = useAuthStore((s) => s.user);
   const refreshToken = useAuthStore((s) => s.refreshToken);
   const clearSession = useAuthStore((s) => s.clearSession);
   const insets = useSafeAreaInsets();
-  const keyboardVisible = useKeyboardVisible();
+  const keyboardHeight = useKeyboardHeight();
+  const keyboardVisible = keyboardHeight > 0;
   const { horizontalPadding, isTablet, scaleSize } = useResponsiveLayout();
   const compactPhoneKeyboard = keyboardVisible && !isTablet;
+  const scrollRef = useRef<ScrollViewRef | null>(null);
+  const innerRef = useRef<ViewRef | null>(null);
+  const [containerHeight, setContainerHeight] = useState(0);
+  const scrollController = useKeyboardScrollController(scrollRef, innerRef, keyboardHeight, 24);
+  const extraKeyboardPadding = useKeyboardOffset(containerHeight, keyboardHeight);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -92,26 +110,43 @@ export function ForceChangePasswordScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={styles.root}
+      onLayout={(e) => setContainerHeight(e.nativeEvent.layout.height)}
+      style={[
+        styles.root,
+        {
+          // Keep ScrollView viewport strictly BELOW status bar / selfie camera punch-hole
+          paddingTop: Math.max(insets.top, 20),
+          paddingBottom: extraKeyboardPadding,
+        },
+      ]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 12}
     >
-      <ScrollView
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={[
-          styles.content,
-          {
-            justifyContent: compactPhoneKeyboard ? 'flex-start' : 'center',
-            alignItems: 'center',
-            paddingTop: Math.max(insets.top, 12) + spacing.md,
-            paddingBottom: Math.max(insets.bottom, 16) + spacing.lg,
-            paddingLeft: Math.max(insets.left, horizontalPadding),
-            paddingRight: Math.max(insets.right, horizontalPadding),
-          },
-        ]}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={[styles.container, { maxWidth: isTablet ? 480 : 420 }]}>
+      <KeyboardScrollContext.Provider value={scrollController}>
+        <ScrollView
+          ref={scrollRef}
+          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+          scrollEventThrottle={16}
+          onScroll={(e) => scrollController.onScrollOffset(e.nativeEvent.contentOffset.y)}
+          onLayout={(e) => scrollController.onViewportLayout(e.nativeEvent.layout.height)}
+          contentContainerStyle={[
+            styles.content,
+            {
+              justifyContent: compactPhoneKeyboard ? 'flex-start' : 'center',
+              alignItems: 'center',
+              paddingTop: spacing.md,
+              paddingBottom:
+                extraKeyboardPadding > 0 ? spacing.lg : Math.max(insets.bottom, 16) + spacing.lg,
+              paddingLeft: Math.max(insets.left, horizontalPadding),
+              paddingRight: Math.max(insets.right, horizontalPadding),
+            },
+          ]}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View
+            ref={innerRef}
+            collapsable={false}
+            style={[styles.container, { maxWidth: isTablet ? 480 : 420 }]}
+          >
           <View style={styles.heroHeader}>
             <IconBox icon="security" tone="warning" size="lg" />
             <Text style={[styles.title, { fontSize: scaleSize(22) }]}>Password Update Required</Text>
@@ -134,7 +169,12 @@ export function ForceChangePasswordScreen() {
               required
               secureTextEntry={!showPasswords}
               value={currentPassword}
-              onChangeText={setCurrentPassword}
+              onChangeText={(text) => {
+                setCurrentPassword(text);
+                if (fieldErrors.currentPassword) {
+                  setFieldErrors((prev) => ({ ...prev, currentPassword: undefined }));
+                }
+              }}
               error={fieldErrors.currentPassword}
               rightElement={eyeToggle}
             />
@@ -144,7 +184,12 @@ export function ForceChangePasswordScreen() {
               required
               secureTextEntry={!showPasswords}
               value={newPassword}
-              onChangeText={setNewPassword}
+              onChangeText={(text) => {
+                setNewPassword(text);
+                if (fieldErrors.newPassword) {
+                  setFieldErrors((prev) => ({ ...prev, newPassword: undefined }));
+                }
+              }}
               error={fieldErrors.newPassword}
             />
             <TextField
@@ -153,7 +198,12 @@ export function ForceChangePasswordScreen() {
               required
               secureTextEntry={!showPasswords}
               value={confirmPassword}
-              onChangeText={setConfirmPassword}
+              onChangeText={(text) => {
+                setConfirmPassword(text);
+                if (fieldErrors.confirmPassword) {
+                  setFieldErrors((prev) => ({ ...prev, confirmPassword: undefined }));
+                }
+              }}
               error={fieldErrors.confirmPassword}
             />
 
@@ -164,13 +214,14 @@ export function ForceChangePasswordScreen() {
             <Button label="Update Password & Continue" icon="check-circle" onPress={handleSubmit} loading={loading} />
             <Button label="Sign Out" variant="secondary" icon="logout" onPress={handleLogout} />
           </Card>
-        </View>
-      </ScrollView>
+          </View>
+        </ScrollView>
+      </KeyboardScrollContext.Provider>
     </KeyboardAvoidingView>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   root: {
     flex: 1,
     backgroundColor: colors.background,
@@ -201,4 +252,4 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     textAlign: 'center',
   },
-});
+}));

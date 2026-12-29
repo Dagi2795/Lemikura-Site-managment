@@ -1,6 +1,6 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { NavigationContainer } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -14,6 +14,7 @@ import { ForceChangePasswordScreen } from '../screens/ForceChangePasswordScreen'
 import { LiveMonitoringScreen } from '../screens/LiveMonitoringScreen';
 import { LoginScreen } from '../screens/LoginScreen';
 import { ManagementHubScreen } from '../screens/ManagementHubScreen';
+import { MyReportScreen } from '../screens/MyReportScreen';
 import { MyVisitsScreen } from '../screens/MyVisitsScreen';
 import { PermissionsCatalogScreen } from '../screens/PermissionsCatalogScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
@@ -28,7 +29,8 @@ import { UserFormScreen } from '../screens/UserFormScreen';
 import { UsersListScreen } from '../screens/UsersListScreen';
 import { VisitDetailScreen } from '../screens/VisitDetailScreen';
 import type { RootStackParamList } from './types';
-import { colors } from '../theme/tokens';
+import { useAppTheme } from '../theme/ThemeProvider';
+import { darkColors, lightColors } from '../theme/tokens';
 import { useResponsiveLayout } from '../theme/responsive';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -36,14 +38,17 @@ const Tab = createBottomTabNavigator();
 
 function useTabBarScreenOptions() {
   const insets = useSafeAreaInsets();
+  const { resolved } = useAppTheme();
+  const palette = resolved === 'dark' ? darkColors : lightColors;
   const { isCompact, isTablet, isLargeTablet } = useResponsiveLayout();
   const bottomPad = Math.max(insets.bottom, 8);
 
   return {
     headerShown: false,
+    sceneStyle: { backgroundColor: palette.background },
     tabBarAllowFontScaling: false,
-    tabBarActiveTintColor: colors.primary,
-    tabBarInactiveTintColor: colors.onSurfaceVariant,
+    tabBarActiveTintColor: palette.primary,
+    tabBarInactiveTintColor: palette.onSurfaceVariant,
     tabBarLabelPosition: (isLargeTablet ? 'beside-icon' : 'below-icon') as 'beside-icon' | 'below-icon',
     tabBarLabelStyle: {
       fontSize: isCompact ? 10 : isLargeTablet ? 13 : isTablet ? 12 : 11,
@@ -52,8 +57,8 @@ function useTabBarScreenOptions() {
     },
     tabBarItemStyle: { paddingHorizontal: isTablet ? 6 : 2 },
     tabBarStyle: {
-      backgroundColor: colors.surfaceLowest,
-      borderTopColor: colors.outlineVariant,
+      backgroundColor: palette.surfaceLowest,
+      borderTopColor: palette.outlineVariant,
       borderTopWidth: 1,
       height: (isLargeTablet ? 64 : isTablet ? 66 : 62) + bottomPad,
       paddingTop: 7,
@@ -68,6 +73,7 @@ function EmployeeTabs() {
   const user = useAuthStore((s) => s.user);
   const screenOptions = useTabBarScreenOptions();
   const canProjects = hasPermission(user, PERMISSION_KEYS.PROJECTS_READ);
+  const canMyReport = hasPermission(user, PERMISSION_KEYS.REPORTS_READ_OWN);
 
   return (
     <Tab.Navigator screenOptions={screenOptions}>
@@ -89,6 +95,18 @@ function EmployeeTabs() {
           ),
         }}
       />
+      {canMyReport ? (
+        <Tab.Screen
+          name="MyReportTab"
+          component={MyReportScreen}
+          options={{
+            title: 'My Report',
+            tabBarIcon: ({ color, size }) => (
+              <MaterialIcons name="assignment" size={size} color={color} />
+            ),
+          }}
+        />
+      ) : null}
       {canProjects ? (
         <Tab.Screen
           name="ProjectsTab"
@@ -215,6 +233,21 @@ function AdminTabs() {
 
 export function AppNavigator() {
   const user = useAuthStore((s) => s.user);
+  const { resolved } = useAppTheme();
+  const palette = resolved === 'dark' ? darkColors : lightColors;
+  const baseNavTheme = resolved === 'dark' ? DarkTheme : DefaultTheme;
+  const navTheme = {
+    ...baseNavTheme,
+    colors: {
+      ...baseNavTheme.colors,
+      primary: palette.primary,
+      background: palette.background,
+      card: palette.surfaceLowest,
+      text: palette.onSurface,
+      border: palette.outlineVariant,
+      notification: palette.secondary,
+    },
+  };
   const isGovernanceUser = hasAnyPermission(user, [
     PERMISSION_KEYS.VISITS_MONITOR,
     PERMISSION_KEYS.USERS_READ,
@@ -232,14 +265,14 @@ export function AppNavigator() {
   ]);
 
   return (
-    <NavigationContainer>
+    <NavigationContainer theme={navTheme}>
       <Stack.Navigator
         screenOptions={{
-          headerStyle: { backgroundColor: colors.surfaceLowest },
-          headerTintColor: colors.primary,
-          headerTitleStyle: { fontWeight: '700', fontSize: 17, color: colors.onSurface },
+          headerStyle: { backgroundColor: palette.surfaceLowest },
+          headerTintColor: palette.primary,
+          headerTitleStyle: { fontWeight: '700', fontSize: 17, color: palette.onSurface },
           headerShadowVisible: false,
-          contentStyle: { backgroundColor: colors.background },
+          contentStyle: { backgroundColor: palette.background },
         }}
       >
         {!user ? (
@@ -270,6 +303,11 @@ export function AppNavigator() {
               name="MyVisits"
               component={MyVisitsScreen}
               options={{ title: 'My Visits' }}
+            />
+            <Stack.Screen
+              name="MyReport"
+              component={MyReportScreen}
+              options={{ title: 'My Report' }}
             />
             <Stack.Screen
               name="ProjectDetail"

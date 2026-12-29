@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { PERMISSION_KEYS } from '@repo/shared-types';
@@ -21,12 +21,13 @@ import {
 import { apiClient } from '../lib/api';
 import type { RootStackParamList } from '../navigation/types';
 import { hasPermission, useAuthStore } from '../store/authStore';
-import { colors, radii, spacing } from '../theme/tokens';
+import { colors, radii, spacing, createThemedStyles } from '../theme/tokens';
 
 export function VisitDetailScreen({
   route,
   navigation,
 }: NativeStackScreenProps<RootStackParamList, 'VisitDetail'>) {
+  const styles = useStyles();
   const { visitId } = route.params;
   const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
@@ -167,6 +168,15 @@ export function VisitDetailScreen({
             icon="location-city"
           />
           <InfoRow label="Purpose" value={visit.purpose} icon="assignment" />
+          {visit.moneyRequested !== null && visit.moneyRequested !== undefined ? (
+            <InfoRow
+              label="Money Requested"
+              value={`${visit.moneyRequested.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`}
+              icon="payments"
+              mono
+              valueColor={colors.primary}
+            />
+          ) : null}
           <InfoRow
             label="Started (Eth. Time)"
             value={formatAddisAbabaDateTime(visit.startedAt, 'am')}
@@ -199,7 +209,7 @@ export function VisitDetailScreen({
               </View>
             ) : null}
             {visit.completionNotes ? (
-              <View style={[styles.noteBox, { borderColor: '#A7F3D0', backgroundColor: '#F0FDF9' }]}>
+              <View style={[styles.noteBox, { borderColor: colors.accentBorder, backgroundColor: colors.accentContainer }]}>
                 <Text style={[styles.noteLabel, { color: colors.accent }]}>Completion Summary</Text>
                 <Text style={styles.blockText}>{visit.completionNotes}</Text>
               </View>
@@ -307,7 +317,7 @@ export function VisitDetailScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.background },
   rowBetween: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 },
   personRow: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 },
@@ -330,4 +340,4 @@ const styles = StyleSheet.create({
   },
   noteLabel: { fontSize: 11, fontWeight: '700', color: colors.onSurfaceVariant, textTransform: 'uppercase' },
   blockText: { fontSize: 13, color: colors.onSurface, lineHeight: 19 },
-});
+}));

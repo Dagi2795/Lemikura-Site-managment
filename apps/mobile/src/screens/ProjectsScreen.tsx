@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { DEFAULT_SUB_CITY, PERMISSION_KEYS } from '@repo/shared-types';
@@ -30,14 +30,15 @@ import {
 } from '../components/ui';
 import { apiClient } from '../lib/api';
 import { hasAnyPermission, hasPermission, useAuthStore } from '../store/authStore';
-import { useDebouncedValue, useResponsiveLayout } from '../theme/responsive';
-import { colors, radii, spacing } from '../theme/tokens';
+import { useDebouncedValue, useManualRefresh, useResponsiveLayout } from '../theme/responsive';
+import { colors, radii, spacing, createThemedStyles } from '../theme/tokens';
 
 export function ProjectsScreen({
   navigation,
 }: {
   navigation: { navigate: (route: string, params?: Record<string, unknown>) => void };
 }) {
+  const styles = useStyles();
   const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
   const canReadAllProjects = hasPermission(user, PERMISSION_KEYS.PROJECTS_READ_ALL);
@@ -161,6 +162,8 @@ export function ProjectsScreen({
   const items = query.data?.items ?? [];
   const totalPages = query.data?.totalPages ?? 1;
 
+  const manualRefresh = useManualRefresh(() => query.refetch());
+
   return (
     <View style={styles.root}>
       <SafeTopHeader
@@ -185,7 +188,7 @@ export function ProjectsScreen({
 
       <ResponsiveScrollBody
         refreshControl={
-          <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
+          <RefreshControl refreshing={manualRefresh.refreshing} onRefresh={manualRefresh.onRefresh} />
         }
       >
         <View style={{ gap: spacing.sm }}>
@@ -517,7 +520,7 @@ export function ProjectsScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.background },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
@@ -555,7 +558,7 @@ const styles = StyleSheet.create({
     minHeight: 46,
     borderRadius: radii.default,
     borderWidth: 1,
-    borderColor: '#C7D2FE',
+    borderColor: colors.primaryBorder,
     backgroundColor: colors.primaryContainer,
     paddingHorizontal: 12,
     flexDirection: 'row',
@@ -563,4 +566,4 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   lockedText: { fontSize: 14, fontWeight: '700', color: colors.primary },
-});
+}));

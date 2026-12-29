@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -24,12 +24,13 @@ import {
 import { apiClient } from '../lib/api';
 import type { RootStackParamList } from '../navigation/types';
 import { useResponsiveLayout } from '../theme/responsive';
-import { cardShadow, colors, radii, spacing } from '../theme/tokens';
+import { cardShadow, colors, radii, spacing, createThemedStyles } from '../theme/tokens';
 
 export function ActiveVisitScreen({
   route,
   navigation,
 }: NativeStackScreenProps<RootStackParamList, 'ActiveVisit'>) {
+  const styles = useStyles();
   const { visitId } = route.params;
   const queryClient = useQueryClient();
   const { scaleSize } = useResponsiveLayout();
@@ -61,6 +62,7 @@ export function ActiveVisitScreen({
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['visits'] }),
         queryClient.invalidateQueries({ queryKey: ['projects'] }),
+        queryClient.invalidateQueries({ queryKey: ['auditLogs'] }),
       ]);
       navigation.goBack();
     } catch (error) {
@@ -86,6 +88,7 @@ export function ActiveVisitScreen({
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['visits'] }),
         queryClient.invalidateQueries({ queryKey: ['projects'] }),
+        queryClient.invalidateQueries({ queryKey: ['auditLogs'] }),
       ]);
       navigation.goBack();
     } catch (error) {
@@ -175,8 +178,18 @@ export function ActiveVisitScreen({
             label="Purpose"
             value={visit.purpose}
             icon="assignment"
-            hideDivider={!visit.notes}
+            hideDivider={!visit.notes && !(visit.moneyRequested !== null && visit.moneyRequested !== undefined)}
           />
+          {visit.moneyRequested !== null && visit.moneyRequested !== undefined ? (
+            <InfoRow
+              label="Money Requested"
+              value={`${visit.moneyRequested.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ETB`}
+              icon="payments"
+              mono
+              valueColor={colors.primary}
+              hideDivider={!visit.notes}
+            />
+          ) : null}
 
           {visit.notes ? (
             <View style={styles.notesBlock}>
@@ -279,10 +292,12 @@ export function ActiveVisitScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.background },
   timerBanner: {
-    backgroundColor: colors.primary,
+    backgroundColor: colors.heroSurface,
+    borderWidth: 1,
+    borderColor: colors.heroBorder,
     borderRadius: radii.lg,
     padding: spacing.lg,
     alignItems: 'center',
@@ -347,4 +362,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
   },
-});
+}));

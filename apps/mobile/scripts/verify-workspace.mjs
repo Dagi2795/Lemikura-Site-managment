@@ -26,6 +26,7 @@ assert.equal(
     subCity: 'Lemi Kura',
     woreda: '03',
     purpose: 'Inspection',
+    moneyRequested: 500,
   }).subCity,
   'Lemi Kura',
 );

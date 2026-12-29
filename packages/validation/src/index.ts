@@ -109,6 +109,14 @@ export const passwordPolicySchema = z
   .regex(/[a-z]/, 'Password must contain at least one lowercase letter.')
   .regex(/[0-9]/, 'Password must contain at least one digit.');
 
+export const adminResetPasswordSchema = z
+  .object({
+    password: passwordPolicySchema.optional(),
+    mustChangePassword: z.boolean().optional(),
+  })
+  .optional()
+  .transform((val) => val ?? {});
+
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, 'Current password is required.'),
@@ -220,8 +228,9 @@ export const startSiteVisitSchema = z.object({
   siteName: z
     .string()
     .trim()
-    .min(2, 'Site / project name is required.')
-    .max(160),
+    .max(160)
+    .optional()
+    .default(''),
   siteAddress: z
     .string()
     .trim()
@@ -238,6 +247,20 @@ export const startSiteVisitSchema = z.object({
     .trim()
     .min(2, 'Visit purpose is required.')
     .max(200),
+  moneyRequested: z.preprocess(
+    (v) => {
+      if (v === '' || v === null || v === undefined) return undefined;
+      if (typeof v === 'string') return Number(v.trim().replace(/,/g, ''));
+      return v;
+    },
+    z
+      .number({
+        required_error: 'Money requested / paid amount (ETB) is required.',
+        invalid_type_error: 'Amount must be a valid number.',
+      })
+      .min(0, 'Amount cannot be negative.')
+      .max(999999999.99, 'Amount is too large.'),
+  ),
   notes: z
     .string()
     .trim()

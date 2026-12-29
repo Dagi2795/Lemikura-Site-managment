@@ -40,6 +40,7 @@ test('VisitsService handles partial unique index violation (P2002) cleanly as 40
           subCity: 'Lemi Kura',
           woreda: '03',
           purpose: 'Slab inspection',
+          moneyRequested: 500,
         },
         makeActor([PERMISSION_KEYS.VISITS_START]),
       ),
@@ -372,4 +373,64 @@ test('VisitsService permanentDelete removes soft-deleted visit report forever', 
   );
   assert.equal(res.deleted, true);
   assert.equal(permanentlyRemoved, true);
+});
+
+test('VisitsService getById enforces own vs read_all permissions and audits VISIT_REPORT_VIEWED', async () => {
+  const now = new Date('2026-12-08T12:00:00.000Z');
+  const recorded: string[] = [];
+  const prismaMock = {
+    siteVisitReport: {
+      findUnique: async () => ({
+        id: 'visit-42',
+        ticketNumber: 'LK-TKT-000042',
+        employeeId: 'owner-1',
+        employee: { id: 'owner-1', fullName: 'Owner Employee', phoneE164: '+251911000042' },
+        permitNumber: 'AA-LK-2026-042',
+        siteName: 'Site 42',
+        siteAddress: 'Ayat Rd',
+        subCity: 'Lemi Kura',
+        woreda: '04',
+        purpose: 'Inspection',
+        notes: null,
+        completionNotes: null,
+        status: 'completed',
+        startedAt: now,
+        finishedAt: now,
+        cancelledAt: null,
+        cancelReason: null,
+        cancelledBy: null,
+        forceClosedAt: null,
+        forceCloseReason: null,
+        forceClosedBy: null,
+        correctedAt: null,
+        correctionReason: null,
+        correctedBy: null,
+        originalStartedAt: null,
+        originalFinishedAt: null,
+        deletedAt: null,
+        deletedBy: null,
+        deleteReason: null,
+        projectStepId: null,
+        projectStep: null,
+        createdAt: now,
+        updatedAt: now,
+      }),
+    },
+  };
+
+  const service = new VisitsService(prismaMock as never, {
+    record: async (entry: { action: string }) => {
+      recorded.push(entry.action);
+    },
+  } as never);
+
+  const otherEmployee = makeActor([PERMISSION_KEYS.VISITS_READ_OWN]);
+  await assert.rejects(() => service.getById('visit-42', otherEmployee), ForbiddenException);
+
+  const officer = { ...makeActor([PERMISSION_KEYS.VISITS_READ_ALL]), id: 'officer-1' };
+  const result = await service.getById('visit-42', officer);
+  assert.equal(result.ticketNumber, 'LK-TKT-000042');
+  // Second view within 60s should be deduplicated
+  await service.getById('visit-42', officer);
+  assert.deepEqual(recorded, ['VISIT_REPORT_VIEWED']);
 });
